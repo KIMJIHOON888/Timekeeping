@@ -189,7 +189,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.10';
+const VER = 'v1.12';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -281,10 +281,7 @@ async function memberLogin(){
   if(!id){ toast('이름을 선택하세요'); return; }
   const m=MEMBERS.find(x=>String(x.id)===String(id));
   if(!m || String(m.pin)!==pin){ toast('PIN이 맞지 않습니다'); return; }
-  // v1.4 본인 폰에서만 — 기기 고정 체크
-  const dev=getDeviceId();
-  if(m.device_id && m.device_id!==dev){ toast('다른 기기에 등록된 계정입니다 — 관리자에게 기기 초기화를 요청하세요'); return; }
-  if(!m.device_id){ await sb.from('att_members').update({device_id:dev}).eq('id',m.id); m.device_id=dev; }
+  // v1.12 기기 고정은 '첫 출근체크' 시점으로 이동 — 로그인은 PC/폰 어디서나 가능
   ME={type:'member',id:m.id,name:m.name,team:m.team};
   // v1.7 첫 로그인(기본 0000) → PIN 변경 강제. 변경 완료 전엔 세션 저장 안 함
   if(!m.pin_set){ showPinChange(true); return; }
@@ -305,9 +302,10 @@ async function savePin(){
   if(p1.length<4){ toast('PIN은 4자리 이상으로 설정하세요'); return; }
   if(p1!==p2){ toast('두 PIN이 일치하지 않습니다'); return; }
   if(p1==='0000'){ toast('0000은 사용할 수 없습니다 (다른 번호로)'); return; }
-  const {error}=await sb.from('att_members').update({pin:p1,pin_set:true}).eq('id',ME.id);
+  const today=todayKST();   // v1.11 첫 로그인(활성화)일 기록 — 다음날부터 결근 체크
+  const {error}=await sb.from('att_members').update({pin:p1,pin_set:true,activated_at:today}).eq('id',ME.id);
   if(error){ toast('저장 오류: '+error.message); return; }
-  const m=MEMBERS.find(x=>String(x.id)===String(ME.id)); if(m){ m.pin=p1; m.pin_set=true; }
+  const m=MEMBERS.find(x=>String(x.id)===String(ME.id)); if(m){ m.pin=p1; m.pin_set=true; m.activated_at=today; }
   localStorage.setItem('att_me',JSON.stringify(ME));
   toast('PIN이 설정되었습니다'); openMember();
 }
@@ -364,10 +362,11 @@ async function renderToday(){
   if(rec){
     btns.classList.add('hide'); $('mCheckForm').innerHTML='';
     let cls='ok', txt='';
-    if(rec.status==='ontime'){ txt='정시 출근 ✅ '+kstHM(rec.check_time); }
+    if(rec.status==='ontime'){ txt = rec.check_time ? ('정시 출근 ✅ '+kstHM(rec.check_time)) : '정상 출근 ✅ (관리자 확인)'; }
     else if(rec.status==='late'){ cls='late'; txt='지각 ⚠️ '+kstHM(rec.check_time)+' (페널티 '+won(SETTINGS.fine_late)+')'; }
     else if(rec.status==='field_ok'){ txt='직출 체크인 완료 ✅ '+kstHM(rec.check_time); }
     else if(rec.status==='field_noreport'){ cls='bad'; txt='직출(사전보고 없음) ⚠️ 페널티 '+won(SETTINGS.fine_noreport); }
+    else if(rec.status==='holiday'){ txt='휴일 🌴 (오늘은 쉬는 날)'; }
     else { txt='체크인 완료'; }
     let loc = (rec.lat&&rec.lng)?` · <a class="maplink" href="${mapLink(rec.lat,rec.lng)}" target="_blank">📍지도</a>`:'';
     if(rec.photo_url) loc += ' · 📎사진첨부';
@@ -456,6 +455,14 @@ async function saveCheckin(mode, gps, memo, photo){
   // 중복 방지
   const {data:ex} = await sb.from('att_records').select('id').eq('member_id',ME.id).eq('work_date',todayKST()).maybeSingle();
   if(ex){ toast('오늘은 이미 체크인했습니다'); await renderToday(); return; }
+  // v1.12 기기 고정 — 첫 출근체크한 기기(폰)에 고정, 이후 다른 기기 차단
+  const dev=getDeviceId();
+  const {data:meRow} = await sb.from('att_members').select('device_id').eq('id',ME.id).maybeSingle();
+  const boundDev = meRow ? meRow.device_id : null;
+  if(boundDev && boundDev!==dev){
+    toast('처음 출근체크한 기기(폰)에서만 체크할 수 있습니다 — 관리자에게 기기 초기화를 요청하세요'); return;
+  }
+  if(!boundDev){ await sb.from('att_members').update({device_id:dev}).eq('id',ME.id); const mm=MEMBERS.find(x=>String(x.id)===String(ME.id)); if(mm) mm.device_id=dev; }
   // v1.9 첫 체크인(등록 직후) 여부 — 유예용. 주말·공휴일 여부 — 유예용
   const {data:prior} = await sb.from('att_records').select('id').eq('member_id',ME.id).limit(1);
   const isFirst = !(prior && prior.length);
@@ -600,19 +607,28 @@ async function adminToday(){
     const r=recMap[m.id];
     let right='';
     if(r){
-      let b={ontime:['b-green','정시'],late:['b-red','지각'],field_ok:['b-blue','직출'],field_noreport:['b-amber','직출(무보고)'],absent:['b-red','무단결근'],excused:['b-gray','사유결근']}[r.status]||['b-gray',r.status||'체크'];
+      let b={ontime:['b-green','정상출근'],late:['b-red','지각'],field_ok:['b-blue','직출'],field_noreport:['b-amber','직출(무보고)'],absent:['b-red','무단결근'],holiday:['b-gray','휴일'],excused:['b-gray','휴일']}[r.status]||['b-gray',r.status||'체크'];
       let loc=(r.lat&&r.lng)?` <a class="maplink" href="${mapLink(r.lat,r.lng)}" target="_blank">📍</a>`:'';
       if(r.photo_url) loc+=' 📎';
       if(r.mode==='office' && r.net_ok===false) loc+=' <span class="badge b-amber">사무실망✗</span>';
       if(r.mode==='office' && r.check_dist!=null) loc+=' <span class="muted">'+r.check_dist+'m</span>';
       right=`<span class="badge ${b[0]}">${b[1]}</span> <span class="muted">${r.check_time?kstHM(r.check_time):''}</span>${loc}`;
-      if(r.status==='absent'||r.status==='excused'){ right+=` <button class="btn ghost mini" onclick="cancelAbsence(${m.id},'${d}')">취소</button>`; }
+      // 관리자 조정: 비정상(지각/무보고/무단결근/휴일)엔 '취소(정상출근)'·'휴일'
+      if(['late','field_noreport','absent','excused'].includes(r.status)){
+        right+=` <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button> <button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button>`;
+      } else if(r.status==='holiday'){
+        right+=` <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button>`;
+      }
     } else if(!isWork){
-      right='<span class="badge b-gray">휴무일</span>';   // 주말·공휴일: 무단결근 처리 안 함
+      right='<span class="badge b-gray">휴무일</span>';   // 주말·공휴일: 결근 처리 안 함
+    } else if(m.activated_at==null){
+      right='<span class="badge b-gray">미접속</span>';   // v1.11 아직 첫 로그인 안 한 팀원
+    } else if(d <= m.activated_at){
+      right='<span class="badge b-gray">대기</span>';      // 첫 로그인 당일까지는 체크 안 함(다음날부터)
     } else if((m.exempt_weekdays||[]).includes(wi)){
       right='<span class="badge b-gray">휴무(규칙)</span>';
     } else {
-      right=`<button class="btn red mini" onclick="markAbsent(${m.id},'${esc(m.name)}')">무단결근</button> <button class="btn ghost mini" onclick="markExcused(${m.id},'${esc(m.name)}')">사유결근</button>`;
+      right=`<button class="btn red mini" onclick="markAbsent(${m.id},'${esc(m.name)}')">무단결근</button> <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button> <button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button>`;
     }
     html+=`<div class="row"><div><b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'')}</span>${r&&r.memo?'<div class="muted">'+esc(r.memo)+'</div>':''}</div><div style="text-align:right">${right}</div></div>`;
   });
@@ -625,17 +641,21 @@ async function markAbsent(id,name){
   await sb.from('att_fines').insert({member_id:id,name,fine_date:adminDate,type:'absent',base_amount:SETTINGS.fine_absent});
   toast('무단결근 처리'); adminToday();
 }
-async function markExcused(id,name){
-  await sb.from('att_records').insert({member_id:id,name,work_date:adminDate,mode:'excused',status:'excused',check_time:null});
-  toast('사유결근(면제) 처리'); adminToday();
+// v1.11 취소 = 정상출근으로 기록 (기존 기록·벌금 제거 후 정상출근)
+async function markNormal(id,name,date){
+  await sb.from('att_records').delete().eq('member_id',id).eq('work_date',date);
+  await sb.from('att_fines').delete().eq('member_id',id).eq('fine_date',date);
+  const {error}=await sb.from('att_records').insert({member_id:id,name,work_date:date,mode:'manual',status:'ontime',check_time:null});
+  if(error){ toast('처리 오류: '+error.message); return; }
+  toast(name+' 정상출근 처리'); adminToday();
 }
-// v1.10 결근(무단/사유) 처리 취소 — 기록 + 무단결근 벌금까지 함께 삭제
-async function cancelAbsence(id,date){
-  if(!confirm('이 날짜의 결근 처리를 취소할까요?\n\n해당 무단결근 벌금도 함께 삭제됩니다.')) return;
-  const r1=await sb.from('att_records').delete().eq('member_id',id).eq('work_date',date).in('mode',['absent','excused']);
-  const r2=await sb.from('att_fines').delete().eq('member_id',id).eq('fine_date',date).eq('type','absent');
-  if(r1.error||r2.error){ toast('취소 오류: '+((r1.error||r2.error).message)); return; }
-  toast('결근 처리 취소됨'); adminToday();
+// v1.11 휴일 처리 (공휴일/휴가) — 기존 기록·벌금 제거 후 휴일
+async function markHoliday(id,name,date){
+  await sb.from('att_records').delete().eq('member_id',id).eq('work_date',date);
+  await sb.from('att_fines').delete().eq('member_id',id).eq('fine_date',date);
+  const {error}=await sb.from('att_records').insert({member_id:id,name,work_date:date,mode:'holiday',status:'holiday',check_time:null});
+  if(error){ toast('처리 오류: '+error.message); return; }
+  toast(name+' 휴일 처리'); adminToday();
 }
 
 /* --- 사전신청 --- */
