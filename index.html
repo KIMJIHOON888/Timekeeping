@@ -88,8 +88,11 @@
       <h3>로그인</h3>
       <label class="fld">이름</label>
       <select id="loginName"><option value="">— 선택 —</option></select>
-      <label class="fld">PIN (4자리)</label>
+      <label class="fld">PIN (기본 0000)</label>
       <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="····">
+      <div style="margin-top:10px;padding:11px 13px;background:#eef2ff;border:1px solid #e0e7ff;border-radius:12px;font-size:12.5px;color:#4338ca;line-height:1.5">
+        💡 <b>처음 사용하는 분</b>은 기본 PIN <b>0000</b>으로 로그인하세요.<br>첫 로그인 시 <b>본인 PIN으로 변경해야만</b> 출근체크를 쓸 수 있습니다.
+      </div>
       <button class="btn" onclick="memberLogin()">출근체크 로그인</button>
       <button class="btn ghost" onclick="showAdminLogin()">관리자(SM) 로그인</button>
     </div>
@@ -186,7 +189,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.7';
+const VER = 'v1.8';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
