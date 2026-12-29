@@ -167,12 +167,26 @@
     <div id="adminBody"></div>
     <button class="btn ghost" style="margin:12px 16px;width:calc(100% - 32px)" onclick="logout()">로그아웃</button>
   </section>
+
+  <!-- ===== PIN 변경 ===== -->
+  <section id="scr-pin" class="hide">
+    <div class="card">
+      <h3 id="pinTitle">새 PIN 설정</h3>
+      <p class="muted" id="pinDesc"></p>
+      <label class="fld">새 PIN (4자리 이상)</label>
+      <input id="newPin1" type="password" inputmode="numeric" maxlength="6" placeholder="····">
+      <label class="fld">새 PIN 확인</label>
+      <input id="newPin2" type="password" inputmode="numeric" maxlength="6" placeholder="····">
+      <button class="btn green" onclick="savePin()">저장</button>
+      <button class="btn ghost hide" id="pinCancel" onclick="openMember()">취소</button>
+    </div>
+  </section>
 </div>
 <div class="toast" id="toast"></div>
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.6';
+const VER = 'v1.7';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -262,8 +276,30 @@ async function memberLogin(){
   if(m.device_id && m.device_id!==dev){ toast('다른 기기에 등록된 계정입니다 — 관리자에게 기기 초기화를 요청하세요'); return; }
   if(!m.device_id){ await sb.from('att_members').update({device_id:dev}).eq('id',m.id); m.device_id=dev; }
   ME={type:'member',id:m.id,name:m.name,team:m.team};
+  // v1.7 첫 로그인(기본 0000) → PIN 변경 강제. 변경 완료 전엔 세션 저장 안 함
+  if(!m.pin_set){ showPinChange(true); return; }
   localStorage.setItem('att_me',JSON.stringify(ME));
   openMember();
+}
+// v1.7 PIN 변경 화면
+function showPinChange(mandatory){
+  show('scr-pin');
+  $('topTitle').textContent='PIN 설정';
+  $('pinTitle').textContent = mandatory?'🔐 새 PIN 설정 (최초 1회)':'PIN 변경';
+  $('pinDesc').textContent = mandatory?'기본 PIN(0000)에서 본인만 아는 PIN으로 변경해 주세요.':'새 PIN을 입력하세요.';
+  $('pinCancel').classList.toggle('hide', !!mandatory);
+  $('newPin1').value=''; $('newPin2').value='';
+}
+async function savePin(){
+  const p1=$('newPin1').value.trim(), p2=$('newPin2').value.trim();
+  if(p1.length<4){ toast('PIN은 4자리 이상으로 설정하세요'); return; }
+  if(p1!==p2){ toast('두 PIN이 일치하지 않습니다'); return; }
+  if(p1==='0000'){ toast('0000은 사용할 수 없습니다 (다른 번호로)'); return; }
+  const {error}=await sb.from('att_members').update({pin:p1,pin_set:true}).eq('id',ME.id);
+  if(error){ toast('저장 오류: '+error.message); return; }
+  const m=MEMBERS.find(x=>String(x.id)===String(ME.id)); if(m){ m.pin=p1; m.pin_set=true; }
+  localStorage.setItem('att_me',JSON.stringify(ME));
+  toast('PIN이 설정되었습니다'); openMember();
 }
 async function adminLogin(){
   const pin=$('adminPin').value.trim();
@@ -273,7 +309,7 @@ async function adminLogin(){
   openAdmin();
 }
 function logout(){ localStorage.removeItem('att_me'); ME=null; location.reload(); }
-function show(scr){ ['scr-login','scr-member','scr-admin'].forEach(s=>$(s).classList.toggle('hide',s!==scr)); }
+function show(scr){ ['scr-login','scr-member','scr-admin','scr-pin'].forEach(s=>$(s).classList.toggle('hide',s!==scr)); }
 
 /* ===================== 팀원 ===================== */
 async function openMember(){
@@ -682,7 +718,7 @@ async function adminSet(){
     <b style="font-size:13px">+ 팀원 추가</b>
     <label class="fld">이름</label><input id="nmName">
     <label class="fld">팀</label><input id="nmTeam" placeholder="예: 3팀">
-    <label class="fld">PIN(4자리)</label><input id="nmPin">
+    <label class="fld">PIN (비우면 기본 0000 — 팀원이 첫 로그인 때 변경)</label><input id="nmPin" placeholder="0000">
     <button class="btn green" onclick="addMember()">팀원 추가</button>
   </div>`;
   renderMemMgr(); renderIpList();
@@ -749,11 +785,12 @@ async function resetDevice(id,name){
   await refreshMembers(); renderMemMgr(); toast(name+' 기기 초기화됨');
 }
 async function addMember(){
-  const name=$('nmName').value.trim(), team=$('nmTeam').value.trim(), pin=$('nmPin').value.trim();
-  if(!name||!pin){ toast('이름과 PIN을 입력하세요'); return; }
-  const {error}=await sb.from('att_members').insert({name,team,pin});
+  const name=$('nmName').value.trim(), team=$('nmTeam').value.trim();
+  const pin=$('nmPin').value.trim()||'0000';   // v1.7 비우면 기본 0000
+  if(!name){ toast('이름을 입력하세요'); return; }
+  const {error}=await sb.from('att_members').insert({name,team,pin,pin_set:false});
   if(error){ toast('추가 오류: '+error.message); return; }
-  toast('팀원 추가됨'); await refreshMembers(); renderMemMgr(); $('nmName').value='';$('nmTeam').value='';$('nmPin').value='';
+  toast('팀원 추가됨 (PIN '+pin+')'); await refreshMembers(); renderMemMgr(); $('nmName').value='';$('nmTeam').value='';$('nmPin').value='';
 }
 async function toggleMember(id,active){ await sb.from('att_members').update({active}).eq('id',id); await refreshMembers(); renderMemMgr(); }
 async function delMember(id,name){
