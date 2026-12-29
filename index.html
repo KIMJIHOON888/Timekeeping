@@ -172,7 +172,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.5';
+const VER = 'v1.6';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -756,7 +756,12 @@ async function addMember(){
   toast('팀원 추가됨'); await refreshMembers(); renderMemMgr(); $('nmName').value='';$('nmTeam').value='';$('nmPin').value='';
 }
 async function toggleMember(id,active){ await sb.from('att_members').update({active}).eq('id',id); await refreshMembers(); renderMemMgr(); }
-async function delMember(id,name){ if(!confirm(name+' 삭제? (기록은 남습니다)')) return; await sb.from('att_members').update({active:false}).eq('id',id); await refreshMembers(); renderMemMgr(); }
+async function delMember(id,name){
+  if(!confirm(name+' 님을 완전히 삭제할까요?\n\n⚠ 이 팀원의 출근기록·벌금 내역도 함께 삭제되며, 되돌릴 수 없습니다.')) return;
+  const {error}=await sb.from('att_members').delete().eq('id',id);
+  if(error){ toast('삭제 오류: '+error.message); return; }
+  await refreshMembers(); renderMemMgr(); toast(name+' 완전 삭제됨');
+}
 async function refreshMembers(){ const {data:ms}=await sb.from('att_members').select('*').eq('active',true).order('name'); MEMBERS=ms||[]; }
 
 boot();
