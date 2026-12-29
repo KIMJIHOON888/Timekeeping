@@ -146,7 +146,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.0';
+const VER = 'v1.2';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -265,6 +265,8 @@ async function renderToday(){
     else { txt='체크인 완료'; }
     let loc = (rec.lat&&rec.lng)?` · <a class="maplink" href="${mapLink(rec.lat,rec.lng)}" target="_blank">📍지도</a>`:'';
     if(rec.photo_url) loc += ' · 📎사진첨부';
+    if(rec.mode==='office' && rec.net_ok===false) loc += ' · 🌐사무실망 아님';
+    if(rec.mode==='office' && rec.check_dist!=null) loc += ' · 사무실에서 '+rec.check_dist+'m';
     area.innerHTML=`<div class="result ${cls}">${txt}</div><p class="muted center" style="margin-top:8px">${rec.memo?esc(rec.memo)+' ':''}${loc}</p>`;
   } else {
     area.innerHTML=''; btns.classList.remove('hide');
@@ -297,6 +299,15 @@ function getGPS(){
       {enableHighAccuracy:true,timeout:10000,maximumAge:0}
     );
   });
+}
+
+// 공인 IP 조회 (사무실 네트워크 확인용) — api.ipify.org 무료, 키 불필요
+async function getPublicIP(){
+  try{
+    const ctrl=new AbortController(); const tm=setTimeout(()=>ctrl.abort(),5000);
+    const r=await fetch('https://api.ipify.org?format=json',{cache:'no-store',signal:ctrl.signal});
+    clearTimeout(tm); const j=await r.json(); return j.ip||null;
+  }catch(e){ return null; }
 }
 
 async function doCheckin(){
@@ -332,6 +343,29 @@ async function saveCheckin(mode, gps, memo, photo){
   // 중복 방지
   const {data:ex} = await sb.from('att_records').select('id').eq('member_id',ME.id).eq('work_date',todayKST()).maybeSingle();
   if(ex){ toast('오늘은 이미 체크인했습니다'); await renderToday(); return; }
+  // 사무실 출근: 네트워크(IP) + 위치(반경) 확인 — 드라이브바이 방지
+  let checkIp=null, netOk=null, checkDist=null, geoOk=null;
+  if(mode==='office'){
+    // v1.2 여러 와이파이(공인 IP) 중 하나라도 일치하면 인정
+    checkIp = await getPublicIP();
+    const ips = SETTINGS.office_ips || [];
+    if(ips.length && checkIp){
+      netOk = ips.includes(checkIp);
+      if(!netOk && SETTINGS.net_strict){
+        toast('사무실 네트워크가 아닙니다 — 사무실 와이파이 연결 후 다시 눌러주세요');
+        cancelCheckin(); return;
+      }
+    }
+    // v1.2 사무실 중앙점 반경 확인 (GPS가 잡혔고 사무실 좌표가 등록된 경우)
+    if(gps && SETTINGS.office_lat!=null){
+      checkDist = distM(gps.lat, gps.lng, SETTINGS.office_lat, SETTINGS.office_lng);
+      geoOk = checkDist <= (SETTINGS.radius_m||150);
+      if(!geoOk && SETTINGS.geo_strict){
+        toast('사무실 반경 밖입니다 ('+checkDist+'m) — 사무실 안에서 다시 눌러주세요');
+        cancelCheckin(); return;
+      }
+    }
+  }
   // 직출: 사전신청 매칭
   let requestId=null, fieldOk=true;
   if(mode==='field'){
@@ -339,7 +373,8 @@ async function saveCheckin(mode, gps, memo, photo){
     if(reqs&&reqs.length){ requestId=reqs[0].id; fieldOk=true; } else { fieldOk=false; }
   }
   const ins={member_id:ME.id, name:ME.name, mode, lat:gps?gps.lat:null, lng:gps?gps.lng:null,
-             accuracy:gps?gps.acc:null, memo:memo||null, photo_url:photo||null, request_id:requestId};
+             accuracy:gps?gps.acc:null, memo:memo||null, photo_url:photo||null, request_id:requestId,
+             check_ip:checkIp, net_ok:netOk, check_dist:checkDist};
   const {data:row,error} = await sb.from('att_records').insert(ins).select().single();
   if(error){ toast('저장 오류: '+error.message); cancelCheckin(); return; }
   // 상태/페널티 판정
@@ -448,6 +483,8 @@ async function adminToday(){
       let b={ontime:['b-green','정시'],late:['b-red','지각'],field_ok:['b-blue','직출'],field_noreport:['b-amber','직출(무보고)'],absent:['b-red','무단결근'],excused:['b-gray','사유결근']}[r.status]||['b-gray',r.status||'체크'];
       let loc=(r.lat&&r.lng)?` <a class="maplink" href="${mapLink(r.lat,r.lng)}" target="_blank">📍</a>`:'';
       if(r.photo_url) loc+=' 📎';
+      if(r.mode==='office' && r.net_ok===false) loc+=' <span class="badge b-amber">사무실망✗</span>';
+      if(r.mode==='office' && r.check_dist!=null) loc+=' <span class="muted">'+r.check_dist+'m</span>';
       right=`<span class="badge ${b[0]}">${b[1]}</span> <span class="muted">${r.check_time?kstHM(r.check_time):''}</span>${loc}`;
     } else if((m.exempt_weekdays||[]).includes(wi)){
       right='<span class="badge b-gray">휴무(규칙)</span>';
@@ -538,10 +575,25 @@ async function unwaiveFine(id){ await sb.from('att_fines').update({waived:false}
 async function adminSet(){
   const s=SETTINGS;
   $('adminBody').innerHTML=`
-  <div class="card"><h3>사무실 기준 위치</h3>
+  <div class="card"><h3>사무실 기준 위치 (GPS)</h3>
     <p class="muted">현재 사무실: ${s.office_lat?s.office_lat.toFixed(5)+', '+s.office_lng.toFixed(5):'미설정'}</p>
-    <button class="btn" onclick="setOffice()">📍 지금 내 위치를 사무실로 등록</button>
+    <button class="btn" onclick="setOffice()">📍 지금 내 위치를 사무실 중앙으로 등록</button>
     <label class="fld">허용 반경(m)</label><input id="setRadius" type="number" value="${s.radius_m||150}">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px">
+      <input type="checkbox" id="setGeoStrict" style="width:auto" ${s.geo_strict?'checked':''} onchange="saveGeoStrict(this.checked)">
+      위치 엄격 모드 (반경 밖이면 사무실 출근 거부)
+    </label>
+    <p class="muted">⚠ GPS는 실내 오차가 ±수십 m라 반경을 너무 좁히면(예: 30m) 진짜 직원도 막힐 수 있습니다. 테스트하며 조절하세요.</p>
+  </div>
+  <div class="card"><h3>사무실 네트워크(IP) — 여러 와이파이 등록 가능</h3>
+    <div id="ipList"></div>
+    <button class="btn" onclick="addOfficeIP()">🌐 지금 이 와이파이 IP를 추가 등록</button>
+    <button class="btn ghost" onclick="showMyIP()">현재 내 IP 보기(등록 안 함)</button>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px">
+      <input type="checkbox" id="setStrict" style="width:auto" ${s.net_strict?'checked':''} onchange="saveStrict(this.checked)">
+      엄격 모드 (등록된 IP 중 어느 것과도 다르면 사무실 출근 거부)
+    </label>
+    <p class="muted">와이파이가 여러 개면 각 와이파이에 연결해 하나씩 추가하세요. 처음엔 꺼두고(경고만) 며칠 확인 후 켜세요. 반드시 <b>사무실 와이파이</b>에서 등록.</p>
   </div>
   <div class="card"><h3>시간 기준</h3>
     <label class="fld">사무실 정시(까지)</label><input id="setWork" type="time" value="${s.work_start||'09:00'}">
@@ -566,7 +618,12 @@ async function adminSet(){
     <label class="fld">PIN(4자리)</label><input id="nmPin">
     <button class="btn green" onclick="addMember()">팀원 추가</button>
   </div>`;
-  renderMemMgr();
+  renderMemMgr(); renderIpList();
+}
+function renderIpList(){
+  const ips = SETTINGS.office_ips || [];
+  const el=$('ipList'); if(!el) return;
+  el.innerHTML = ips.length ? ips.map(ip=>`<div class="row"><b>${esc(ip)}</b><button class="btn red mini" onclick="removeOfficeIP('${esc(ip)}')">삭제</button></div>`).join('') : '<p class="muted">등록된 사무실 IP가 없습니다.</p>';
 }
 async function setOffice(){
   toast('위치 확인 중…');
@@ -575,6 +632,34 @@ async function setOffice(){
     SETTINGS.office_lat=g.lat; SETTINGS.office_lng=g.lng;
     toast('사무실 위치 등록 완료 (정확도 ±'+g.acc+'m)'); adminSet();
   }catch(e){ toast(e); }
+}
+async function addOfficeIP(){
+  toast('네트워크 확인 중…');
+  const ip=await getPublicIP();
+  if(!ip){ toast('IP를 가져오지 못했습니다 (인터넷 연결 확인)'); return; }
+  const ips = (SETTINGS.office_ips||[]).slice();
+  if(ips.includes(ip)){ toast('이미 등록된 IP입니다: '+ip); return; }
+  ips.push(ip);
+  await sb.from('att_settings').update({office_ips:ips}).eq('id',1);
+  SETTINGS.office_ips=ips; toast('사무실 IP 추가: '+ip); renderIpList();
+}
+async function removeOfficeIP(ip){
+  const ips=(SETTINGS.office_ips||[]).filter(x=>x!==ip);
+  await sb.from('att_settings').update({office_ips:ips}).eq('id',1);
+  SETTINGS.office_ips=ips; toast('삭제: '+ip); renderIpList();
+}
+async function showMyIP(){
+  toast('확인 중…');
+  const ip=await getPublicIP();
+  toast(ip?('현재 내 IP: '+ip):'IP를 가져오지 못했습니다');
+}
+async function saveStrict(v){
+  await sb.from('att_settings').update({net_strict:v}).eq('id',1);
+  SETTINGS.net_strict=v; toast(v?'IP 엄격 모드 ON':'IP 경고 모드 (표시만)');
+}
+async function saveGeoStrict(v){
+  await sb.from('att_settings').update({geo_strict:v}).eq('id',1);
+  SETTINGS.geo_strict=v; toast(v?'위치 엄격 모드 ON (반경 밖 거부)':'위치 경고 모드 (표시만)');
 }
 async function saveSettings(){
   const up={radius_m:+$('setRadius').value, work_start:$('setWork').value, field_cutoff:$('setCut').value,
