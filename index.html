@@ -189,7 +189,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.8';
+const VER = 'v1.10';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -213,6 +213,13 @@ function todayKST(){ return kstDate(new Date()); }
 function nowKstStr(){ return todayKST()+' '+kstTime(new Date()); }
 function wdName(dateStr){ return new Date(dateStr+'T12:00:00+09:00').toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',weekday:'short'}).replace('요일',''); }
 function wdIdx(dateStr){ return ['일','월','화','수','목','금','토'].indexOf(wdName(dateStr)); }
+// v1.9 근무일 여부 — 주말(토/일)·공휴일은 근무일 아님
+function isWorkday(dateStr){
+  const w=wdIdx(dateStr);
+  if(w===0||w===6) return false;                      // 일(0)·토(6)
+  if((SETTINGS.holidays||[]).includes(dateStr)) return false; // 공휴일
+  return true;
+}
 function addDays(dateStr,n){ const d=new Date(dateStr+'T12:00:00+09:00'); d.setDate(d.getDate()+n); return kstDate(d); }
 function daysBetween(a,b){ return Math.round((new Date(b+'T00:00:00Z')-new Date(a+'T00:00:00Z'))/86400000); }
 
@@ -449,6 +456,10 @@ async function saveCheckin(mode, gps, memo, photo){
   // 중복 방지
   const {data:ex} = await sb.from('att_records').select('id').eq('member_id',ME.id).eq('work_date',todayKST()).maybeSingle();
   if(ex){ toast('오늘은 이미 체크인했습니다'); await renderToday(); return; }
+  // v1.9 첫 체크인(등록 직후) 여부 — 유예용. 주말·공휴일 여부 — 유예용
+  const {data:prior} = await sb.from('att_records').select('id').eq('member_id',ME.id).limit(1);
+  const isFirst = !(prior && prior.length);
+  const nonWork = !isWorkday(todayKST());
   // 사무실 출근: 네트워크(IP) + 위치(반경) 확인 — 드라이브바이 방지
   let checkIp=null, netOk=null, checkDist=null, geoOk=null;
   if(mode==='office'){
@@ -483,15 +494,16 @@ async function saveCheckin(mode, gps, memo, photo){
              check_ip:checkIp, net_ok:netOk, check_dist:checkDist};
   const {data:row,error} = await sb.from('att_records').insert(ins).select().single();
   if(error){ toast('저장 오류: '+error.message); cancelCheckin(); return; }
-  // 상태/페널티 판정
+  // 상태/페널티 판정 — v1.9 첫 체크인 또는 주말/공휴일이면 페널티 유예
   let status, fine=null;
+  const grace = isFirst || nonWork;
   if(mode==='office'){
     const late=isLate(row.check_time, ME.work_start_override||SETTINGS.work_start);
-    status= late?'late':'ontime';
-    if(late) fine={type:'late', base:SETTINGS.fine_late};
+    if(grace){ status='ontime'; fine=null; }
+    else { status= late?'late':'ontime'; if(late) fine={type:'late', base:SETTINGS.fine_late}; }
   } else {
-    status= fieldOk?'field_ok':'field_noreport';
-    if(!fieldOk) fine={type:'field_noreport', base:SETTINGS.fine_noreport};
+    if(grace){ status='field_ok'; fine=null; }
+    else { status= fieldOk?'field_ok':'field_noreport'; if(!fieldOk) fine={type:'field_noreport', base:SETTINGS.fine_noreport}; }
   }
   await sb.from('att_records').update({status}).eq('id',row.id);
   if(fine){
@@ -581,7 +593,9 @@ async function adminToday(){
   const {data:recs}=await sb.from('att_records').select('*').eq('work_date',d);
   const recMap={}; (recs||[]).forEach(r=>recMap[r.member_id]=r);
   const wi=wdIdx(d);
-  let html='<div class="card"><h3>'+d+' ('+wdName(d)+') 팀원 현황</h3>';
+  const isWork=isWorkday(d);   // v1.9 주말·공휴일이면 결근 처리 안 함
+  const dayLbl = isWork ? '' : ((wi===0||wi===6)?' · 주말(휴무)':' · 공휴일(휴무)');
+  let html='<div class="card"><h3>'+d+' ('+wdName(d)+')'+dayLbl+' 팀원 현황</h3>';
   (ms||[]).forEach(m=>{
     const r=recMap[m.id];
     let right='';
@@ -592,6 +606,9 @@ async function adminToday(){
       if(r.mode==='office' && r.net_ok===false) loc+=' <span class="badge b-amber">사무실망✗</span>';
       if(r.mode==='office' && r.check_dist!=null) loc+=' <span class="muted">'+r.check_dist+'m</span>';
       right=`<span class="badge ${b[0]}">${b[1]}</span> <span class="muted">${r.check_time?kstHM(r.check_time):''}</span>${loc}`;
+      if(r.status==='absent'||r.status==='excused'){ right+=` <button class="btn ghost mini" onclick="cancelAbsence(${m.id},'${d}')">취소</button>`; }
+    } else if(!isWork){
+      right='<span class="badge b-gray">휴무일</span>';   // 주말·공휴일: 무단결근 처리 안 함
     } else if((m.exempt_weekdays||[]).includes(wi)){
       right='<span class="badge b-gray">휴무(규칙)</span>';
     } else {
@@ -611,6 +628,14 @@ async function markAbsent(id,name){
 async function markExcused(id,name){
   await sb.from('att_records').insert({member_id:id,name,work_date:adminDate,mode:'excused',status:'excused',check_time:null});
   toast('사유결근(면제) 처리'); adminToday();
+}
+// v1.10 결근(무단/사유) 처리 취소 — 기록 + 무단결근 벌금까지 함께 삭제
+async function cancelAbsence(id,date){
+  if(!confirm('이 날짜의 결근 처리를 취소할까요?\n\n해당 무단결근 벌금도 함께 삭제됩니다.')) return;
+  const r1=await sb.from('att_records').delete().eq('member_id',id).eq('work_date',date).in('mode',['absent','excused']);
+  const r2=await sb.from('att_fines').delete().eq('member_id',id).eq('fine_date',date).eq('type','absent');
+  if(r1.error||r2.error){ toast('취소 오류: '+((r1.error||r2.error).message)); return; }
+  toast('결근 처리 취소됨'); adminToday();
 }
 
 /* --- 사전신청 --- */
@@ -707,6 +732,12 @@ async function adminSet(){
     <label class="fld">개인일정 전날 보고 마감(시)</label><input id="setDead" type="number" value="${s.report_deadline_hour||20}">
     <label class="fld">개인일정 월 허용횟수</label><input id="setPL" type="number" value="${s.personal_monthly_limit||2}">
   </div>
+  <div class="card"><h3>공휴일 관리 — 주말은 자동 휴무</h3>
+    <p class="muted">공휴일로 등록한 날은 출근체크 안 해도 되고, 무단결근 처리되지 않습니다. (토·일요일은 자동 휴무)</p>
+    <div id="holiList" style="margin:8px 0"></div>
+    <label class="fld">공휴일 추가</label><input id="holiDate" type="date">
+    <button class="btn" onclick="addHoliday()">공휴일 추가</button>
+  </div>
   <div class="card"><h3>페널티 금액</h3>
     <label class="fld">지각</label><input id="setFL" type="number" value="${s.fine_late||20000}">
     <label class="fld">사전보고 없는 직출/개인일정 위반</label><input id="setFN" type="number" value="${s.fine_noreport||20000}">
@@ -724,7 +755,25 @@ async function adminSet(){
     <label class="fld">PIN (비우면 기본 0000 — 팀원이 첫 로그인 때 변경)</label><input id="nmPin" placeholder="0000">
     <button class="btn green" onclick="addMember()">팀원 추가</button>
   </div>`;
-  renderMemMgr(); renderIpList();
+  renderMemMgr(); renderIpList(); renderHolidays();
+}
+function renderHolidays(){
+  const hs=(SETTINGS.holidays||[]).slice().sort();
+  const el=$('holiList'); if(!el) return;
+  el.innerHTML = hs.length ? hs.map(d=>`<div class="row"><b>${esc(d)} <span class="muted">(${wdName(d)})</span></b><button class="btn red mini" onclick="removeHoliday('${esc(d)}')">삭제</button></div>`).join('') : '<p class="muted">등록된 공휴일이 없습니다.</p>';
+}
+async function addHoliday(){
+  const d=$('holiDate').value; if(!d){ toast('날짜를 선택하세요'); return; }
+  const hs=(SETTINGS.holidays||[]).slice();
+  if(hs.includes(d)){ toast('이미 등록된 날짜입니다'); return; }
+  hs.push(d);
+  await sb.from('att_settings').update({holidays:hs}).eq('id',1);
+  SETTINGS.holidays=hs; toast('공휴일 추가: '+d); renderHolidays();
+}
+async function removeHoliday(d){
+  const hs=(SETTINGS.holidays||[]).filter(x=>x!==d);
+  await sb.from('att_settings').update({holidays:hs}).eq('id',1);
+  SETTINGS.holidays=hs; toast('삭제: '+d); renderHolidays();
 }
 function renderIpList(){
   const ips = SETTINGS.office_ips || [];
