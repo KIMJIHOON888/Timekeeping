@@ -109,6 +109,14 @@
          pointer-events:none;max-width:90%;box-shadow:0 10px 30px rgba(0,0,0,.28)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .flaglist{font-size:12px;color:var(--red);margin-top:4px;font-weight:600}
+  /* v2.1 */
+  #signupBox,#adminLoginBox,#mCheckForm,#reqForm,#photoForm,#urgentForm{scroll-margin:72px 0 20px}
+  .holi-year{font-size:12px;font-weight:800;color:var(--sub);margin:8px 0 5px}
+  .holi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  @media(min-width:460px){.holi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .holi-chip{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding-left:8px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .holi-chip button{border:0;background:none;color:#e11d48;font-size:14px;font-weight:900;padding:8px 8px;cursor:pointer}
+  @media(max-width:349px){.holi-chip{font-size:11px;padding-left:4px}.holi-chip button{font-size:12px;padding:8px 4px}}
 </style>
 </head>
 <body>
@@ -121,7 +129,6 @@
       <h3>로그인</h3>
       <label class="fld" id="loginIdLabel">휴대폰번호</label>
       <input id="loginId" type="text" inputmode="tel" autocomplete="username" maxlength="20" placeholder="010-0000-0000">
-      <div style="text-align:right;margin-top:6px"><a href="#" id="loginIdToggle" onclick="toggleLoginId();return false" style="font-size:12px;color:#4338ca">번호 등록 전인 기존 팀원은 여기를 눌러 이름으로 로그인</a></div>
       <label class="fld">비밀번호</label>
       <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="····">
       <div style="margin-top:10px;padding:11px 13px;background:#eef2ff;border:1px solid #e0e7ff;border-radius:12px;font-size:12.5px;color:#4338ca;line-height:1.5">
@@ -300,7 +307,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v2.0';
+const VER = 'v2.2';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 // v2.0 로그인하면 받는 열쇠를 요청마다 함께 보냄 → 서버가 누구인지 확인하고 권한만큼만 보여줌
@@ -447,8 +454,13 @@ function applyWho(w){ ME.role=w.role; ME.team=w.team; ME.name=w.name; ME.off=!!w
 function setToken(t){ TOKEN=t||''; if(!t) localStorage.removeItem('att_token'); }
 function saveSession(){ localStorage.setItem('att_me',JSON.stringify(ME)); localStorage.setItem('att_token',TOKEN); }
 async function whoami(){ const {data}=await sb.rpc('att_whoami'); return data && data.role ? data : null; }
-function loginFail(code){ toast(code==='locked' ? '5번 틀려 잠시 잠겼습니다. 10분 뒤 다시 해주세요' : '휴대폰번호(이름) 또는 비밀번호가 맞지 않습니다'); }
-function showAdminLogin(){ $('adminLoginBox').classList.toggle('hide'); }
+function loginFail(code){ toast(code==='locked' ? '5번 틀려 잠시 잠겼습니다. 10분 뒤 다시 해주세요' : '휴대폰번호 또는 비밀번호가 맞지 않습니다'); }
+function showAdminLogin(){ $('adminLoginBox').classList.toggle('hide'); bringToView('adminLoginBox'); }
+// v2.1 버튼을 누르면 아래에 열리는 입력창을 화면 가운데로 올려 보여줌 (화면보다 길면 윗부분부터)
+function bringToView(id){
+  setTimeout(()=>{ const el=$(id); if(!el || !el.offsetHeight) return;
+    el.scrollIntoView({behavior:'smooth', block: el.offsetHeight > window.innerHeight*0.75 ? 'start' : 'center'}); }, 60);
+}
 // v1.4 기기 고정용 — 이 폰 고유 번호 (로그아웃해도 유지)
 function getDeviceId(){
   let d=localStorage.getItem('att_device_id');
@@ -477,20 +489,12 @@ function afterLogin(){
   $('loginPin').value='';
   openMember();
 }
-function toggleLoginId(){
-  const el=$('loginId'), byName=el.inputMode==='tel';
-  el.inputMode=byName?'text':'tel'; el.value='';
-  el.placeholder=byName?'등록된 이름':'010-0000-0000';
-  $('loginIdLabel').textContent=byName?'이름':'휴대폰번호';
-  $('loginIdToggle').textContent=byName?'휴대폰번호로 로그인':'번호 등록 전인 기존 팀원은 여기를 눌러 이름으로 로그인';
-  el.focus();
-}
 /* ----- 가입 신청 / 번호 등록 ----- */
 function showSignup(){
   const teams=SETTINGS.teams||[], want=new URLSearchParams(location.search).get('team');
   $('suTeam').innerHTML='<option value="">— 팀 선택 —</option>'+teams.map(t=>`<option value="${esc(t)}" ${t===want?'selected':''}>${esc(t)}</option>`).join('');
   $('signupBox').classList.remove('hide');
-  $('signupBox').scrollIntoView({behavior:'smooth',block:'start'});
+  bringToView('signupBox');
 }
 function closeSignup(){ $('signupBox').classList.add('hide'); ['suName','suPhone','suPin1','suPin2'].forEach(i=>$(i).value=''); $('suAgree').checked=false; }
 async function submitSignup(){
@@ -558,11 +562,18 @@ async function logout(){ try{ await sb.rpc('att_logout'); }catch(e){} setToken('
 function show(scr){ ['scr-login','scr-member','scr-admin','scr-pin','scr-phone'].forEach(s=>$(s).classList.toggle('hide',s!==scr)); }
 
 /* ===================== 팀원 ===================== */
+// v2.2 팀 관리 버튼에 가입 대기 인원 표시
+async function updateSignupBadge(){
+  let n=0;
+  if(isLead()){ const {data}=await sb.rpc('att_signups_list'); n=(data||[]).length; }
+  $('mManageBtn').textContent='👥 팀 관리 화면'+(n?' · 가입 대기 '+n+'명':'');
+}
 async function openMember(){
   show('scr-member');
   $('topTitle').textContent='근태체크';
   $('mName').textContent = ME.name + (ME.team?' · '+ME.team:'') + (isLead()?' · '+ROLE_NAME[ME.role]:'');
   $('mManageBtn').classList.toggle('hide',!isLead());
+  updateSignupBadge();
   ['mCheckBox','mReqCard','mSumCard'].forEach(i=>$(i).classList.toggle('hide',!!ME.off));
   $('mOffNote').classList.toggle('hide',!ME.off);
   $('mToday').textContent = todayKST()+' ('+wdName(todayKST())+')';
@@ -720,7 +731,7 @@ function startCheckin(mode){
     f.innerHTML=`<button class="btn" onclick="doCheckin()">📍 현재 위치로 사무실 출근</button>
       <button class="btn ghost" onclick="cancelCheckin()">취소</button>`;
   }
-  $('mButtons').classList.add('hide');
+  $('mButtons').classList.add('hide'); bringToView('mCheckForm');
 }
 function cancelCheckin(){ pendingMode=null; $('mCheckForm').innerHTML=''; $('mButtons').classList.remove('hide'); }
 // v1.3 거부 시 화면에 크게·안 사라지게 안내 (하단 토스트 대신)
@@ -729,6 +740,7 @@ function showBlockNotice(title, sub){
   $('mCheckForm').innerHTML = `<div class="result bad" style="font-size:17px;padding:22px;line-height:1.5">${esc(title)}<div style="font-size:13px;font-weight:500;margin-top:8px;color:#7f1d1d">${esc(sub)}</div></div>
     <button class="btn" onclick="doCheckin()">🔄 다시 시도</button>
     <button class="btn ghost" onclick="cancelCheckin()">취소</button>`;
+  bringToView('mCheckForm');
 }
 
 function getGPS(){
@@ -876,11 +888,11 @@ async function saveCheckin(mode, gps, memo, photo){
 }
 
 /* ----- 사전신청 / 사진 / 기준 ----- */
-function toggleForm(id){ ['reqForm','photoForm','urgentForm'].forEach(f=>{ if(f===id) $(f).classList.toggle('hide'); else $(f).classList.add('hide'); }); }
+function toggleForm(id){ ['reqForm','photoForm','urgentForm'].forEach(f=>{ if(f===id) $(f).classList.toggle('hide'); else $(f).classList.add('hide'); }); bringToView(id); }
 function toggleReqForm(){ toggleForm('reqForm'); }
 function togglePhotoForm(){ toggleForm('photoForm'); }
 function toggleUrgentForm(){ fillUrgentDates(); toggleForm('urgentForm'); }
-function openUrgentForm(){ fillUrgentDates(); if($('urgentForm').classList.contains('hide')) toggleForm('urgentForm'); $('urgentForm').scrollIntoView({behavior:'smooth',block:'center'}); }
+function openUrgentForm(){ fillUrgentDates(); if($('urgentForm').classList.contains('hide')) toggleForm('urgentForm'); else bringToView('urgentForm'); }
 function fillUrgentDates(){
   const list=urgentDates(), today=todayKST();
   $('urgDate').innerHTML = list.length ? list.map(d=>`<option value="${d}">${d} (${wdName(d)})${d===today?' · 오늘':''}</option>`).join('') : '<option value="">지금은 제출 가능한 날이 없습니다</option>';
@@ -1100,23 +1112,15 @@ async function copyAccount(){
   try{ await navigator.clipboard.writeText(num); toast(a.bank+' 계좌번호를 복사했습니다'); }
   catch(e){ window.prompt('길게 눌러 복사하세요', num); }
 }
-let acctTeams=[];
 async function renderAcctForm(){
   const acc=await loadAccounts();
-  const {data:mem}=await sb.from('att_members').select('team').eq('active',true);
-  acctTeams = isAdmin() ? [...new Set((SETTINGS.teams||[]).concat((mem||[]).map(m=>m.team), Object.keys(acc)).filter(Boolean))].sort()
-                        : [ME.team].filter(Boolean);
-  if(!$('acTeam')) return;
-  $('acTeam').innerHTML = acctTeams.length ? acctTeams.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('') : '<option value="">팀원을 먼저 추가하세요</option>';
-  fillAcct();
-}
-function fillAcct(){
-  const a=(SETTINGS.fine_accounts||{})[$('acTeam').value]||{};
+  if(!$('acBank')) return;
+  const a=acc[ME.team||'']||{};
   $('acBank').value=a.bank||''; $('acNum').value=a.number||''; $('acHolder').value=a.holder||'';
 }
 async function saveAccount(){
-  const team=$('acTeam').value, bank=$('acBank').value.trim(), number=$('acNum').value.trim(), holder=$('acHolder').value.trim();
-  if(!team){ toast('팀을 선택하세요'); return; }
+  const team=ME.team, bank=$('acBank').value.trim(), number=$('acNum').value.trim(), holder=$('acHolder').value.trim();
+  if(!team){ toast('팀이 지정되지 않았습니다'); return; }
   const empty=!bank && !number && !holder;
   if(!empty && (!bank||!number||!holder)){ toast('은행·계좌번호·예금주를 모두 입력하세요'); return; }
   if(!empty && !/^[0-9][0-9\- ]{5,}$/.test(number)){ toast('계좌번호는 숫자와 - 만 입력하세요'); return; }
@@ -1488,12 +1492,6 @@ async function adminSet(){
     <label class="fld">사전신청 마감 — 전날(시)</label><input id="setDead" type="number" value="${s.report_deadline_hour||20}">
     <label class="fld">월차 월 허용횟수</label><input id="setPL" type="number" value="${s.leave_monthly_limit||1}">
   </div>
-  <div class="card"><h3>공휴일 관리 — 주말은 자동 휴무</h3>
-    <p class="muted">공휴일로 등록한 날은 출근체크 안 해도 되고, 무단결근 처리되지 않습니다. (토·일요일은 자동 휴무)</p>
-    <div id="holiList" style="margin:8px 0"></div>
-    <label class="fld">공휴일 추가</label><input id="holiDate" type="date">
-    <button class="btn" onclick="addHoliday()">공휴일 추가</button>
-  </div>
   <div class="card"><h3>페널티 금액</h3>
     <label class="fld">지각</label><input id="setFL" type="number" value="${s.fine_late||20000}">
     <label class="fld">사전보고 없는 직출/개인일정 위반</label><input id="setFN" type="number" value="${s.fine_noreport||20000}">
@@ -1510,9 +1508,8 @@ async function adminSet(){
     <button class="btn" onclick="addTeam()">팀 추가</button>
   </div>
   </div>
-  <div class="card"><h3>팀별 벌금 입금 계좌</h3>
-    <p class="muted">입력한 계좌는 그 팀 팀원 화면에만 표시됩니다. 비워 두면 표시되지 않습니다.</p>
-    <label class="fld">팀</label><select id="acTeam" onchange="fillAcct()"></select>
+  <div class="card" id="acctCard"><h3>벌금 입금 계좌</h3>
+    <p class="muted">입력한 계좌는 우리 팀 팀원 화면에만 표시됩니다. 비워 두면 표시되지 않습니다.</p>
     <label class="fld">은행</label><input id="acBank" placeholder="예: 카카오뱅크">
     <label class="fld">계좌번호</label><input id="acNum" inputmode="numeric">
     <label class="fld">예금주</label><input id="acHolder">
@@ -1523,19 +1520,30 @@ async function adminSet(){
     <b style="font-size:13px">+ 팀원 추가</b>
     <label class="fld">이름</label><input id="nmName">
     <label class="fld">팀</label><select id="nmTeam"></select>
-    <label class="fld">휴대폰번호 (비우면 첫 로그인 때 이름으로 들어와 등록)</label><input id="nmPhone" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
+    <label class="fld">휴대폰번호 (필수 — 로그인에 사용)</label><input id="nmPhone" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
     <label class="fld">비밀번호 (비우면 기본 0000 — 팀원이 첫 로그인 때 변경)</label><input id="nmPin" placeholder="0000">
     <button class="btn green" onclick="addMember()">팀원 추가</button>
+  </div>
+  <div class="card" id="holiCard"><h3>공휴일 관리 — 주말은 자동 휴무</h3>
+    <p class="muted">공휴일로 등록한 날은 출근체크 안 해도 되고, 무단결근 처리되지 않습니다. (토·일요일은 자동 휴무)</p>
+    <div id="holiList" style="margin:8px 0"></div>
+    <label class="fld">공휴일 추가</label><input id="holiDate" type="date">
+    <button class="btn" onclick="addHoliday()">공휴일 추가</button>
   </div>`;
-  if(!isAdmin()) $('setGlobal').remove();   // 팀 관리자·지점장: 팀 계좌와 팀원 관리만
+  // 팀 관리자·지점장: 팀 계좌와 팀원 관리만 / 시스템 관리자: 계좌 칸 없음(각 팀이 직접 입력)
+  if(!isAdmin()){ $('setGlobal').remove(); $('holiCard').remove(); }
   else { renderIpList(); renderHolidays(); renderTeams(); }
+  if(isAdmin() || !ME.team) $('acctCard').remove();
   $('myTeamLink').classList.toggle('hide', isAdmin() || !ME.team);
   fillTeamSelect(); renderMemMgr(); renderAcctForm();
 }
 function renderHolidays(){
   const hs=(SETTINGS.holidays||[]).slice().sort();
   const el=$('holiList'); if(!el) return;
-  el.innerHTML = hs.length ? hs.map(d=>`<div class="row"><b>${esc(d)} <span class="muted">(${wdName(d)})</span></b><button class="btn red mini" onclick="removeHoliday('${esc(d)}')">삭제</button></div>`).join('') : '<p class="muted">등록된 공휴일이 없습니다.</p>';
+  // v2.1 연도별로 묶어 한 줄에 3~4개
+  const years=[...new Set(hs.map(d=>d.slice(0,4)))];
+  el.innerHTML = hs.length ? years.map(y=>`<div class="holi-year">${esc(y)}년</div><div class="holi-grid">`+
+    hs.filter(d=>d.slice(0,4)===y).map(d=>`<div class="holi-chip"><span>${Number(d.slice(5,7))}/${Number(d.slice(8,10))}(${wdName(d).charAt(0)})</span><button aria-label="${esc(d)} 삭제" onclick="removeHoliday('${esc(d)}')">✕</button></div>`).join('')+'</div>').join('') : '<p class="muted">등록된 공휴일이 없습니다.</p>';
 }
 async function addHoliday(){
   const d=$('holiDate').value; if(!d){ toast('날짜를 선택하세요'); return; }
@@ -1546,6 +1554,7 @@ async function addHoliday(){
   SETTINGS.holidays=hs; toast('공휴일 추가: '+d); renderHolidays();
 }
 async function removeHoliday(d){
+  if(!confirm(d+' ('+wdName(d)+') 공휴일을 삭제할까요?\n삭제하면 이 날은 출근체크 대상이 됩니다.')) return;   // v2.2
   const hs=(SETTINGS.holidays||[]).filter(x=>x!==d);
   await sb.from('att_settings').update({holidays:hs}).eq('id',1);
   SETTINGS.holidays=hs; toast('삭제: '+d); renderHolidays();
@@ -1711,8 +1720,8 @@ async function addMember(){
   if(!name){ toast('이름을 입력하세요'); return; }
   if(!isAdmin() && !ME.team){ toast('팀이 지정되지 않았습니다'); return; }
   const phone=$('nmPhone').value.replace(/[^0-9]/g,'');
-  if($('nmPhone').value.trim() && !isPhone(phone)){ toast('휴대폰번호를 확인하세요'); return; }
-  const {error}=await sb.from('att_members').insert({name,team,pin,pin_set:false,phone:phone||null});
+  if(!isPhone(phone)){ toast('휴대폰번호를 입력하세요 (로그인에 필요합니다)'); return; }
+  const {error}=await sb.from('att_members').insert({name,team,pin,pin_set:false,phone});
   if(error){ toast('추가 오류: '+error.message); return; }
   toast('팀원 추가됨 (비밀번호 '+pin+')'); $('nmPhone').value=''; renderMemMgr(); $('nmName').value='';$('nmPin').value='';
 }
