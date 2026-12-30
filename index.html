@@ -68,6 +68,15 @@
   .note{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.6;color:#9a3412;margin:0 0 10px}
   .rules-h{font-size:14px;font-weight:800;color:#4f46e5;margin:14px 0 6px}
   .rules-ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.65}
+  .tabs{gap:4px;padding-left:10px;padding-right:10px}
+  .tabs .tab{padding-left:8px;padding-right:8px;white-space:nowrap}
+  .tblwrap{overflow-x:auto;margin:0 -8px}
+  table.stat{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.stat th,table.stat td{padding:8px 3px;text-align:center;border-bottom:1px solid var(--line)}
+  table.stat th{color:var(--sub);font-size:11px}
+  table.stat th:first-child,table.stat td:first-child{text-align:left;position:sticky;left:0;background:#fff;padding-left:8px;font-weight:800}
+  table.stat td.r{color:#be123c;font-weight:800}
+  table.stat tr.sum td{font-weight:800;background:#f6f8fc}
   .rulesbtn{width:auto;padding:7px 12px;font-size:12px;border-radius:999px;color:#4f46e5;background:#eef2ff;border:1px solid #e0e7ff;font-weight:800;margin-top:0}
   .modal{position:fixed;inset:0;z-index:50;background:rgba(17,24,39,.5);display:flex;align-items:center;justify-content:center;padding:20px}
   .modal-box{background:#fff;border-radius:22px;padding:22px;max-width:420px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
@@ -110,19 +119,41 @@
   <section id="scr-login">
     <div class="card">
       <h3>로그인</h3>
-      <label class="fld">이름</label>
-      <select id="loginName"><option value="">— 선택 —</option></select>
-      <label class="fld">PIN (기본 0000)</label>
+      <label class="fld" id="loginIdLabel">휴대폰번호</label>
+      <input id="loginId" type="text" inputmode="tel" autocomplete="username" maxlength="20" placeholder="010-0000-0000">
+      <div style="text-align:right;margin-top:6px"><a href="#" id="loginIdToggle" onclick="toggleLoginId();return false" style="font-size:12px;color:#4338ca">번호 등록 전인 기존 팀원은 여기를 눌러 이름으로 로그인</a></div>
+      <label class="fld">비밀번호</label>
       <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="····">
       <div style="margin-top:10px;padding:11px 13px;background:#eef2ff;border:1px solid #e0e7ff;border-radius:12px;font-size:12.5px;color:#4338ca;line-height:1.5">
-        💡 <b>처음 사용하는 분</b>은 기본 PIN <b>0000</b>으로 로그인하세요.<br>첫 로그인 시 <b>본인 PIN으로 변경해야만</b> 출근체크를 쓸 수 있습니다.
+        💡 <b>처음 사용하는 분</b>은 <b>가입 신청</b>을 하고, 팀 관리자 <b>승인 후</b> 로그인하세요.<br>비밀번호를 초기화한 분은 <b>0000</b>으로 로그인한 뒤 새 비밀번호를 만드세요.
       </div>
       <button class="btn" onclick="memberLogin()">출근체크 로그인</button>
-      <button class="btn ghost" onclick="showAdminLogin()">관리자(SM) 로그인</button>
+      <button class="btn green" onclick="showSignup()">처음이신가요? 가입 신청</button>
+      <button class="btn ghost" onclick="showAdminLogin()">시스템 관리자 로그인</button>
+      <p class="muted center" style="font-size:12px;margin-top:8px">팀 관리자·지점장은 본인 번호로 로그인한 뒤 <b>팀 관리</b>를 누르세요.</p>
+    </div>
+    <div class="card hide" id="signupBox">
+      <h3>가입 신청</h3>
+      <label class="fld">이름 (실명)</label>
+      <input id="suName" maxlength="20" placeholder="예: 홍길동">
+      <label class="fld">팀</label>
+      <select id="suTeam"></select>
+      <label class="fld">휴대폰번호</label>
+      <input id="suPhone" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
+      <label class="fld">비밀번호 (숫자 4~6자리)</label>
+      <input id="suPin1" type="password" inputmode="numeric" maxlength="6" placeholder="····">
+      <label class="fld">비밀번호 확인</label>
+      <input id="suPin2" type="password" inputmode="numeric" maxlength="6" placeholder="····">
+      <div style="margin-top:12px;padding:11px 13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:12px;color:#475569;line-height:1.6">
+        <b>개인정보 수집·이용 안내</b><br>항목: 이름·팀·휴대폰번호, 출근체크 때의 위치·사진<br>목적: 본인 확인·근태 관리<br>보관: 팀원 삭제 때 함께 삭제 (첨부 사진은 영업일 5일 뒤 삭제)<br>동의하지 않을 수 있으며, 그 경우 이용할 수 없습니다.
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#0f172a;font-weight:700"><input type="checkbox" id="suAgree" style="width:auto"> 동의합니다 (필수)</label>
+      </div>
+      <button class="btn green" onclick="submitSignup()">가입 신청 보내기</button>
+      <button class="btn ghost" onclick="closeSignup()">닫기</button>
     </div>
     <div class="card hide" id="adminLoginBox">
       <h3>관리자 로그인</h3>
-      <label class="fld">관리자 PIN</label>
+      <label class="fld">관리자 비밀번호</label>
       <input id="adminPin" type="password" inputmode="numeric" maxlength="8" placeholder="····">
       <button class="btn gray" onclick="adminLogin()">관리자 로그인</button>
     </div>
@@ -138,6 +169,10 @@
       <div class="muted" id="mName"></div>
     </div>
 
+    <button class="btn violet hide" id="mManageBtn" style="margin:0 16px 12px;width:calc(100% - 32px)" onclick="openAdmin()">👥 팀 관리 화면</button>
+
+    <div class="card center hide" id="mOffNote"><p class="muted">출근체크 대상이 아닙니다.</p></div>
+
     <div class="card" id="mCheckBox">
       <h3>오늘 출근 체크</h3>
       <div id="mStatusArea"></div>
@@ -150,10 +185,11 @@
 
     <div class="card">
       <h3>📢 오늘 지각/결근 · 연체 현황</h3>
+      <div id="mAccount"></div>
       <div id="mBoard"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="mReqCard">
       <h3>직출 · 사전신청 <span class="muted" id="personalUse"></span></h3>
       <div class="big2">
         <div class="bigbtn photo" onclick="togglePhotoForm()">📷 오류시 사진촬영<small>(타임마크 앱 활용 업로드)</small></div>
@@ -200,7 +236,7 @@
       <div id="myReqList" style="margin-top:10px"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="mSumCard">
       <h3>이번 달 내 현황</h3>
       <div class="sumgrid" id="mSummary"></div>
     </div>
@@ -210,10 +246,12 @@
 
   <!-- ===== 관리자 화면 ===== -->
   <section id="scr-admin" class="hide">
+    <button class="btn ghost hide" id="aBackBtn" style="margin:10px 16px 0;width:calc(100% - 32px)" onclick="openMember()">← 내 출근 화면</button>
     <div class="tabs">
       <div class="tab on" data-t="today" onclick="adminTab('today')">오늘 현황</div>
       <div class="tab" data-t="req" onclick="adminTab('req')">사전신청</div>
       <div class="tab" data-t="fine" onclick="adminTab('fine')">월별·페널티</div>
+      <div class="tab" data-t="stat" onclick="adminTab('stat')">통계</div>
       <div class="tab" data-t="set" onclick="adminTab('set')">설정</div>
     </div>
     <div id="adminBody"></div>
@@ -224,14 +262,30 @@
   <!-- ===== PIN 변경 ===== -->
   <section id="scr-pin" class="hide">
     <div class="card">
-      <h3 id="pinTitle">새 PIN 설정</h3>
+      <h3 id="pinTitle">새 비밀번호 설정</h3>
       <p class="muted" id="pinDesc"></p>
-      <label class="fld">새 PIN (4자리 이상)</label>
+      <label class="fld">새 비밀번호 (숫자 4~6자리)</label>
       <input id="newPin1" type="password" inputmode="numeric" maxlength="6" placeholder="····">
-      <label class="fld">새 PIN 확인</label>
+      <label class="fld">새 비밀번호 확인</label>
       <input id="newPin2" type="password" inputmode="numeric" maxlength="6" placeholder="····">
       <button class="btn green" onclick="savePin()">저장</button>
       <button class="btn ghost hide" id="pinCancel" onclick="openMember()">취소</button>
+    </div>
+  </section>
+
+  <!-- ===== 휴대폰번호 등록 (기존 팀원 최초 1회) ===== -->
+  <section id="scr-phone" class="hide">
+    <div class="card">
+      <h3>📱 휴대폰번호 등록 (최초 1회)</h3>
+      <p class="muted">다음부터는 이 번호로 로그인합니다.</p>
+      <label class="fld">휴대폰번호</label>
+      <input id="phNum" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
+      <div style="margin-top:12px;padding:11px 13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:12px;color:#475569;line-height:1.6">
+        <b>개인정보 수집·이용 안내</b><br>항목: 이름·팀·휴대폰번호, 출근체크 때의 위치·사진<br>목적: 본인 확인·근태 관리<br>보관: 팀원 삭제 때 함께 삭제 (첨부 사진은 영업일 5일 뒤 삭제)<br>동의하지 않을 수 있으며, 그 경우 이용할 수 없습니다.
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#0f172a;font-weight:700"><input type="checkbox" id="phAgree" style="width:auto"> 동의합니다 (필수)</label>
+      </div>
+      <button class="btn green" onclick="savePhone()">저장</button>
+      <button class="btn ghost" onclick="logout()">로그아웃</button>
     </div>
   </section>
 </div>
@@ -246,10 +300,33 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.20';
+const VER = 'v2.0';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// v2.0 로그인하면 받는 열쇠를 요청마다 함께 보냄 → 서버가 누구인지 확인하고 권한만큼만 보여줌
+let TOKEN = localStorage.getItem('att_token')||'';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {global:{fetch:(url,opt={})=>{
+  const h=new Headers(opt.headers||{}); if(TOKEN) h.set('x-att-token',TOKEN);
+  return fetch(url,{...opt,headers:h});
+}}});
+const MEMBER_COLS='id,name,team,role,active,activated_at,exempt_weekdays,work_start_override,device_id,pin_set,att_skip';
+const ROLE_NAME={member:'팀원',manager:'팀 관리자',branch:'지점장'};
+const isAdmin=()=>!!ME && ME.type==='admin';
+const isLead=()=>!!ME && (ME.role==='manager'||ME.role==='branch');
+const seesAll=()=>isAdmin() || (ME&&ME.role==='branch');
+// 화면에 보여줄 팀원 / 고칠 수 있는 팀원 (서버 잠금과 같은 기준)
+const canSee=m=>seesAll() || String(m.id)===String(ME.id) || (!!m.team && m.team===ME.team);
+const canManage=m=>!!m && (isAdmin() || (isLead() && (String(m.id)===String(ME.id) ||
+  (!!m.team && m.team===ME.team && ((m.role||'member')==='member' || (ME.role==='branch'&&m.role==='manager'))))));
+// v2.0 지점장·'출근체크 제외'는 근태 명단에서 빠짐 / 팀 관리자는 정시 09:00
+const isOff=m=>!!m && (m.role==='branch' || !!m.att_skip);
+const startOf=m=>hm5((m&&m.work_start_override) || (m&&m.role==='manager' ? (SETTINGS.manager_work_start||'09:00') : SETTINGS.work_start));
+let MEMMAP={};
+async function loadMemberMap(){
+  const {data}=await sb.from('att_members').select(MEMBER_COLS).order('team').order('name');
+  MEMMAP={}; (data||[]).forEach(m=>MEMMAP[m.id]=m);
+  return (data||[]).filter(canSee);
+}
 // v1.16 카카오 지도 — 좌표→주소 변환 (실패해도 앱은 정상 동작)
 let GEOCODER=null;
 try{ if(window.kakao && kakao.maps && kakao.maps.load){ kakao.maps.load(()=>{ try{ GEOCODER=new kakao.maps.services.Geocoder(); }catch(e){} }); } }catch(e){}
@@ -269,7 +346,6 @@ function coord2addr(lat,lng){
 
 let ME = null;        // {type:'member'|'admin', id, name, team}
 let SETTINGS = null;  // att_settings row
-let MEMBERS = [];     // 명단 캐시
 // v1.18 홈 화면 설치(PWA) — 안드로이드/크롬은 네이티브 설치 프롬프트 캡처
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt=e; });
@@ -314,12 +390,12 @@ function isLate(checkIso, workStart){ return kstHM(checkIso) > hm5(workStart); }
 // v1.20 긴급사유 검토 중인 날짜(팀원|날짜) — 해당 벌금은 '보류'
 let HOLDS=new Set();
 async function loadHolds(){
-  const {data}=await sb.from('att_requests').select('member_id,req_date').eq('type','urgent').eq('status','pending');
+  const {data}=await sb.rpc('att_holds');
   HOLDS=new Set((data||[]).map(r=>r.member_id+'|'+r.req_date));
 }
 function isHeld(f){ return !f.paid && !f.waived && HOLDS.has(f.member_id+'|'+f.fine_date); }
 // v1.20 지각·결근 판정에서 빼주는 사전신청 (마감 지난 현장미팅은 불인정)
-function isExcusing(r){ return r.status!=='rejected' && r.auto_flag!=='late_report' && ['field_meeting','monthly_leave','personal'].includes(r.type); }
+function isExcusing(r){ return r.status!=='rejected' && r.auto_flag!=='late_report' && r.auto_flag!=='after_cutoff' && ['field_meeting','monthly_leave','personal'].includes(r.type); }
 function nextWorkday(d){ let x=d; for(let i=0;i<30;i++){ x=addDays(x,1); if(isWorkday(x)) return x; } return x; }
 // v1.20 긴급사유 제출 가능한 날 — 해당 근무일부터 다음 근무일 낮 12시까지
 function urgentDates(){
@@ -349,17 +425,29 @@ function reqAutoFlag(type, reqDate, meetTime, regional){
 /* ---------- 초기화 ---------- */
 async function boot(){
   $('verLabel').textContent = VER;
-  const {data:st} = await sb.from('att_settings').select('*').eq('id',1).single();
+  const {data:st,error} = await sb.rpc('att_public_settings');
+  if(error){ toast('서버 준비가 필요합니다 (준비 SQL 실행 후 새로고침)'); }
   SETTINGS = st || {};
-  const {data:ms} = await sb.from('att_members').select('*').eq('active',true).order('name');
-  MEMBERS = ms||[];
-  const sel=$('loginName'); sel.innerHTML='<option value="">— 선택 —</option>'+MEMBERS.map(m=>`<option value="${m.id}">${esc(m.name)}${m.team?' ('+esc(m.team)+')':''}</option>`).join('');
-  // 세션 복원
-  const saved = localStorage.getItem('att_me');
-  if(saved){ try{ ME=JSON.parse(saved); if(ME.type==='admin') openAdmin(); else openMember(); return; }catch(e){} }
-  // 시계
+  // 시계 — 자동 로그인으로 들어와도 계속 흐르도록 먼저 시작
   setInterval(()=>{ if($('mClock')) $('mClock').textContent=kstTime(new Date()); },1000);
+  // 세션 복원 — 서버가 열쇠를 확인해 줄 때만
+  const saved = localStorage.getItem('att_me');
+  if(saved && TOKEN){ try{
+      const who=await whoami();
+      if(who){ ME=JSON.parse(saved);
+        if(ME.type==='admin'){ if(who.role==='admin'){ openAdmin(); return; } }
+        else if(String(who.id)===String(ME.id) && who.has_phone){ applyWho(who); openMember(); return; }
+      }
+    }catch(e){} }
+  ME=null; setToken('');
+  // 팀 가입 링크(?team=3팀)로 처음 온 사람은 가입 신청을 바로 보여줌
+  if(new URLSearchParams(location.search).get('team') && !localStorage.getItem('att_had')) showSignup();
 }
+function applyWho(w){ ME.role=w.role; ME.team=w.team; ME.name=w.name; ME.off=!!w.off; ME.hasPhone=!!w.has_phone; }
+function setToken(t){ TOKEN=t||''; if(!t) localStorage.removeItem('att_token'); }
+function saveSession(){ localStorage.setItem('att_me',JSON.stringify(ME)); localStorage.setItem('att_token',TOKEN); }
+async function whoami(){ const {data}=await sb.rpc('att_whoami'); return data && data.role ? data : null; }
+function loginFail(code){ toast(code==='locked' ? '5번 틀려 잠시 잠겼습니다. 10분 뒤 다시 해주세요' : '휴대폰번호(이름) 또는 비밀번호가 맞지 않습니다'); }
 function showAdminLogin(){ $('adminLoginBox').classList.toggle('hide'); }
 // v1.4 기기 고정용 — 이 폰 고유 번호 (로그아웃해도 유지)
 function getDeviceId(){
@@ -368,89 +456,154 @@ function getDeviceId(){
   return d;
 }
 async function memberLogin(){
-  const id=$('loginName').value, pin=$('loginPin').value.trim();
-  if(!id){ toast('이름을 선택하세요'); return; }
-  const m=MEMBERS.find(x=>String(x.id)===String(id));
-  if(!m || String(m.pin)!==pin){ toast('PIN이 맞지 않습니다'); return; }
+  const id=$('loginId').value.trim(), pin=$('loginPin').value.trim();
+  if(!id){ toast('휴대폰번호를 입력하세요'); return; }
+  const {data,error}=await sb.rpc('att_login',{p_login:id,p_pin:pin});
+  if(error){ toast('로그인 오류: '+error.message); return; }
+  if(data.error){ loginFail(data.error); return; }
+  setToken(data.token); TOKEN=data.token;
+  const who=await whoami();
+  if(!who){ setToken(''); toast('서버 확인에 실패했습니다. 새로고침 후 다시 해주세요'); return; }
   // v1.12 기기 고정은 '첫 출근체크' 시점으로 이동 — 로그인은 PC/폰 어디서나 가능
-  ME={type:'member',id:m.id,name:m.name,team:m.team};
-  // v1.7 첫 로그인(기본 0000) → PIN 변경 강제. 변경 완료 전엔 세션 저장 안 함
-  if(!m.pin_set){ showPinChange(true); return; }
-  localStorage.setItem('att_me',JSON.stringify(ME));
+  ME={type:'member',id:data.id};
+  applyWho(who); ME.pinSet=!!data.pin_set;
+  afterLogin();
+}
+// 비밀번호 변경(초기화된 경우) → 휴대폰번호 등록(기존 팀원) → 화면 열기
+function afterLogin(){
+  if(!ME.pinSet){ showPinChange(true); return; }
+  if(!ME.hasPhone){ showPhone(); return; }
+  saveSession(); localStorage.setItem('att_had','1');
+  $('loginPin').value='';
   openMember();
+}
+function toggleLoginId(){
+  const el=$('loginId'), byName=el.inputMode==='tel';
+  el.inputMode=byName?'text':'tel'; el.value='';
+  el.placeholder=byName?'등록된 이름':'010-0000-0000';
+  $('loginIdLabel').textContent=byName?'이름':'휴대폰번호';
+  $('loginIdToggle').textContent=byName?'휴대폰번호로 로그인':'번호 등록 전인 기존 팀원은 여기를 눌러 이름으로 로그인';
+  el.focus();
+}
+/* ----- 가입 신청 / 번호 등록 ----- */
+function showSignup(){
+  const teams=SETTINGS.teams||[], want=new URLSearchParams(location.search).get('team');
+  $('suTeam').innerHTML='<option value="">— 팀 선택 —</option>'+teams.map(t=>`<option value="${esc(t)}" ${t===want?'selected':''}>${esc(t)}</option>`).join('');
+  $('signupBox').classList.remove('hide');
+  $('signupBox').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function closeSignup(){ $('signupBox').classList.add('hide'); ['suName','suPhone','suPin1','suPin2'].forEach(i=>$(i).value=''); $('suAgree').checked=false; }
+async function submitSignup(){
+  const name=$('suName').value.trim(), team=$('suTeam').value, phone=$('suPhone').value.trim(), p1=$('suPin1').value.trim(), p2=$('suPin2').value.trim();
+  if(!/^[가-힣A-Za-z ]{2,20}$/.test(name)){ toast('이름을 한글 또는 영문 2자 이상으로 입력하세요'); return; }
+  if(!team){ toast('팀을 선택하세요'); return; }
+  if(!isPhone(phone)){ toast('휴대폰번호를 확인하세요'); return; }
+  if(!/^[0-9]{4,6}$/.test(p1)){ toast('비밀번호는 숫자 4~6자리입니다'); return; }
+  if(p1==='0000'){ toast('0000은 사용할 수 없습니다 (다른 번호로)'); return; }
+  if(p1!==p2){ toast('두 비밀번호가 일치하지 않습니다'); return; }
+  if(!$('suAgree').checked){ toast('개인정보 수집·이용에 동의해 주세요'); return; }
+  const {data,error}=await sb.rpc('att_signup',{p_name:name,p_team:team,p_phone:phone,p_pin:p1});
+  if(error){ toast('신청 오류: '+error.message); return; }
+  if(data.error){ toast({name:'이름을 확인하세요',team:'팀을 다시 선택하세요',phone:'휴대폰번호를 확인하세요',pin:'비밀번호를 확인하세요',
+    member:'이미 가입된 번호입니다. 로그인하거나 팀 관리자에게 문의하세요',waiting:'이미 신청한 번호입니다. 팀 관리자 승인을 기다려 주세요',full:'대기 중인 신청이 너무 많습니다. 관리자에게 문의하세요'}[data.error]||'신청할 수 없습니다'); return; }
+  closeSignup(); alert('가입 신청을 보냈습니다.\n팀 관리자가 승인하면 휴대폰번호와 비밀번호로 로그인하세요.');
+}
+function isPhone(v){ return /^01[0-9]{8,9}$/.test(String(v).replace(/[^0-9]/g,'')); }
+function fmtPhone(v){ const d=String(v||'').replace(/[^0-9]/g,''); return d.length===11?d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7):d.length===10?d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6):d; }
+function showPhone(){ show('scr-phone'); $('topTitle').textContent='번호 등록'; }
+async function savePhone(){
+  const phone=$('phNum').value.trim();
+  if(!isPhone(phone)){ toast('휴대폰번호를 확인하세요'); return; }
+  if(!$('phAgree').checked){ toast('개인정보 수집·이용에 동의해 주세요'); return; }
+  const {data,error}=await sb.rpc('att_set_phone',{p_id:ME.id,p_phone:phone});
+  if(error){ toast('저장 오류: '+error.message); return; }
+  if(data.error){ toast(data.error==='dup'?'다른 사람이 등록한 번호입니다. 팀 관리자에게 문의하세요':'휴대폰번호를 확인하세요'); return; }
+  ME.hasPhone=true; $('phNum').value=''; toast('번호가 등록되었습니다'); afterLogin();
 }
 // v1.7 PIN 변경 화면
 function showPinChange(mandatory){
   show('scr-pin');
-  $('topTitle').textContent='PIN 설정';
-  $('pinTitle').textContent = mandatory?'🔐 새 PIN 설정 (최초 1회)':'PIN 변경';
-  $('pinDesc').textContent = mandatory?'기본 PIN(0000)에서 본인만 아는 PIN으로 변경해 주세요.':'새 PIN을 입력하세요.';
+  $('topTitle').textContent='비밀번호 설정';
+  $('pinTitle').textContent = mandatory?'🔐 새 비밀번호 설정 (최초 1회)':'비밀번호 변경';
+  $('pinDesc').textContent = mandatory?'기본 비밀번호(0000)에서 본인만 아는 비밀번호로 변경해 주세요.':'새 비밀번호를 입력하세요.';
   $('pinCancel').classList.toggle('hide', !!mandatory);
   $('newPin1').value=''; $('newPin2').value='';
 }
 async function savePin(){
   const p1=$('newPin1').value.trim(), p2=$('newPin2').value.trim();
-  if(p1.length<4){ toast('PIN은 4자리 이상으로 설정하세요'); return; }
-  if(p1!==p2){ toast('두 PIN이 일치하지 않습니다'); return; }
+  if(!/^[0-9]{4,6}$/.test(p1)){ toast('비밀번호는 숫자 4~6자리입니다'); return; }
+  if(p1!==p2){ toast('두 비밀번호가 일치하지 않습니다'); return; }
   if(p1==='0000'){ toast('0000은 사용할 수 없습니다 (다른 번호로)'); return; }
-  const today=todayKST();   // v1.11 첫 로그인(활성화)일 기록 — 다음날부터 결근 체크
-  const {error}=await sb.from('att_members').update({pin:p1,pin_set:true,activated_at:today}).eq('id',ME.id);
+  const {data:row}=await sb.from('att_members').select('activated_at').eq('id',ME.id).maybeSingle();
+  const up={pin:p1,pin_set:true};
+  if(!row || !row.activated_at) up.activated_at=todayKST();   // v1.11 첫 로그인(활성화)일 기록 — 다음날부터 결근 체크
+  const {error}=await sb.from('att_members').update(up).eq('id',ME.id);
   if(error){ toast('저장 오류: '+error.message); return; }
-  const m=MEMBERS.find(x=>String(x.id)===String(ME.id)); if(m){ m.pin=p1; m.pin_set=true; m.activated_at=today; }
-  localStorage.setItem('att_me',JSON.stringify(ME));
-  toast('PIN이 설정되었습니다'); openMember();
+  ME.pinSet=true;
+  toast('비밀번호가 설정되었습니다'); afterLogin();
 }
 async function adminLogin(){
   const pin=$('adminPin').value.trim();
-  if(String(SETTINGS.admin_pin||'0000')!==pin){ toast('관리자 PIN이 맞지 않습니다'); return; }
-  ME={type:'admin',name:'SM'};
-  localStorage.setItem('att_me',JSON.stringify(ME));
+  const {data,error}=await sb.rpc('att_admin_login',{p_pin:pin});
+  if(error){ toast('로그인 오류: '+error.message); return; }
+  if(data.error){ loginFail(data.error); return; }
+  TOKEN=data.token;
+  const who=await whoami();
+  if(!who || who.role!=='admin'){ setToken(''); toast('서버 확인에 실패했습니다. 새로고침 후 다시 해주세요'); return; }
+  ME={type:'admin',name:'SM',role:'admin'};
+  saveSession();
   openAdmin();
 }
-function logout(){ localStorage.removeItem('att_me'); ME=null; location.reload(); }
-function show(scr){ ['scr-login','scr-member','scr-admin','scr-pin'].forEach(s=>$(s).classList.toggle('hide',s!==scr)); }
+async function logout(){ try{ await sb.rpc('att_logout'); }catch(e){} setToken(''); localStorage.removeItem('att_me'); ME=null; location.reload(); }
+function show(scr){ ['scr-login','scr-member','scr-admin','scr-pin','scr-phone'].forEach(s=>$(s).classList.toggle('hide',s!==scr)); }
 
 /* ===================== 팀원 ===================== */
 async function openMember(){
   show('scr-member');
   $('topTitle').textContent='근태체크';
-  $('mName').textContent = ME.name + (ME.team?' · '+ME.team:'');
+  $('mName').textContent = ME.name + (ME.team?' · '+ME.team:'') + (isLead()?' · '+ROLE_NAME[ME.role]:'');
+  $('mManageBtn').classList.toggle('hide',!isLead());
+  ['mCheckBox','mReqCard','mSumCard'].forEach(i=>$(i).classList.toggle('hide',!!ME.off));
+  $('mOffNote').classList.toggle('hide',!ME.off);
   $('mToday').textContent = todayKST()+' ('+wdName(todayKST())+')';
   $('mClock').textContent = kstTime(new Date());
   $('reqDate').value = addDays(todayKST(),1);
-  $('officeUntil').textContent = hm5(SETTINGS.work_start)+'까지';
+  $('officeUntil').textContent = startOf(ME)+'까지';
   fillUrgentDates();
   await renderToday();
   await renderMyRequests();
   await renderMySummary();
   await renderBoard();
+  await renderAccount();
 }
 // v1.14 미체크 자동 판정 대상 — 근무일·활성·대기경과·기록없음·신청없음 / 출근시간↑ 지각, 13시↑ 무단결근
-async function getNoShows(d){
+async function getNoShows(d, team){
   if(!isWorkday(d)) return [];
   const [{data:mem},{data:recs},{data:reqs}] = await Promise.all([
-    sb.from('att_members').select('id,name,active,activated_at,exempt_weekdays,work_start_override').eq('active',true),
-    sb.from('att_records').select('member_id').eq('work_date',d),
-    sb.from('att_requests').select('member_id,type,auto_flag,status').eq('req_date',d).neq('status','rejected')
+    sb.from('att_members').select('id,name,team,role,active,activated_at,exempt_weekdays,work_start_override,att_skip').eq('active',true),
+    sb.rpc('att_day_records',{p_date:d}),
+    sb.rpc('att_day_reqs',{p_date:d})
   ]);
   const recSet=new Set((recs||[]).map(x=>x.member_id));
-  const reqSet=new Set((reqs||[]).filter(isExcusing).map(x=>x.member_id));   // 긴급사유는 검토 전까지 판정에서 빼지 않음
+  const reqSet=new Set((reqs||[]).filter(r=>r.status!=='rejected').filter(isExcusing).map(x=>x.member_id));   // 긴급사유는 검토 전까지 판정에서 빼지 않음
   const hm=nowHM(), wi=wdIdx(d), out=[];
   (mem||[]).forEach(m=>{
+    if(team && m.team!==team) return;             // v2.0 팀 현황판은 자기 팀만
+    if(isOff(m)) return;                          // v2.0 지점장·제외 인원
     if(m.activated_at==null) return;              // 미접속(첫 로그인 전)
     if(d <= m.activated_at) return;               // 대기(첫 로그인 당일까지)
     if((m.exempt_weekdays||[]).includes(wi)) return;
     if(recSet.has(m.id) || reqSet.has(m.id)) return;
-    const ws=hm5(m.work_start_override||SETTINGS.work_start);
-    if(hm > '13:00') out.push({id:m.id,name:m.name,kind:'absent'});
-    else if(hm > ws) out.push({id:m.id,name:m.name,kind:'late'});
+    const ws=startOf(m);
+    if(hm > '13:00') out.push({id:m.id,name:m.name,team:m.team,role:m.role,kind:'absent'});
+    else if(hm > ws) out.push({id:m.id,name:m.name,team:m.team,role:m.role,kind:'late'});
   });
   return out;
 }
 // v1.14 13시 넘으면 무단결근 자동 기록 + 벌금 자동 부과(B안) — 관리자 세션에서만 실행
 async function autoSweepAbsent(d){
   if(!isWorkday(d) || nowHM() <= '13:00') return;
-  const list=(await getNoShows(d)).filter(x=>x.kind==='absent');
+  const list=(await getNoShows(d)).filter(x=>x.kind==='absent' && canManage(x));
   for(const a of list){
     const {data:ex}=await sb.from('att_records').select('id').eq('member_id',a.id).eq('work_date',d).maybeSingle();
     if(ex) continue;
@@ -473,9 +626,15 @@ async function cleanupOldPhotos(){
 async function renderBoard(){
   const d=todayKST();
   await loadHolds();
-  const {data:recs}=await sb.from('att_records').select('name,status').eq('work_date',d).in('status',['late','absent','field_noreport']);
-  const {data:fines}=await sb.from('att_fines').select('*').eq('paid',false).eq('waived',false);
-  const noshows=await getNoShows(d);   // v1.14 기록 없는 미체크 자동 표시
+  const {data:allRecs}=await sb.rpc('att_day_records',{p_date:d});
+  let recs=(allRecs||[]).filter(r=>['late','absent','field_noreport'].includes(r.status));
+  let {data:fines}=await sb.from('att_fines').select('*').eq('paid',false).eq('waived',false);
+  const noshows=await getNoShows(d, ME.team);   // v1.14 기록 없는 미체크 자동 표시
+  if(ME.team){   // v2.0 본인 팀만
+    const {data:tm}=await sb.from('att_members').select('id').eq('team',ME.team);
+    const ids=new Set((tm||[]).map(x=>x.id));
+    recs=(recs||[]).filter(r=>ids.has(r.member_id)); fines=(fines||[]).filter(f=>ids.has(f.member_id));
+  }
   const od={};
   (fines||[]).forEach(f=>{ const c=fineCalc(f); if(c.days>0){ od[f.name]=Math.max(od[f.name]||0,c.days); } });
   let items=[];
@@ -617,8 +776,9 @@ async function doPhotoCheckin(inputId){
   const f=$(inputId||'photoFile');
   if(!f||!f.files[0]){ toast('사진을 선택하세요'); return; }
   const file=f.files[0];
-  if(file.size>5*1024*1024){ toast('사진이 너무 큽니다(5MB 이하)'); return; }
-  const b64=await new Promise(r=>{ const fr=new FileReader(); fr.onload=()=>r(fr.result); fr.readAsDataURL(file); });
+  // v1.22 자동으로 줄여 저장 (긴 변 1280px)
+  let b64;
+  try{ b64=await shrinkImage(file); }catch(e){ toast('사진을 읽을 수 없습니다. 다른 사진으로 다시 올려주세요'); return; }
   await saveCheckin('photo', null, '타임마크 사진 체크인', b64);
   if($('photoForm')) $('photoForm').classList.add('hide');
 }
@@ -627,6 +787,12 @@ async function saveCheckin(mode, gps, memo, photo){
   // 중복 방지
   const {data:ex} = await sb.from('att_records').select('id').eq('member_id',ME.id).eq('work_date',todayKST()).maybeSingle();
   if(ex){ toast('오늘은 이미 체크인했습니다'); await renderToday(); return; }
+  // v1.22 사전신청 없는 직출은 먼저 확인 (취소하면 아무것도 저장하지 않음)
+  if(mode==='field' && isWorkday(todayKST())){
+    const {data:rq}=await sb.from('att_requests').select('type,status,auto_flag').eq('member_id',ME.id).eq('req_date',todayKST()).neq('status','rejected');
+    const excused=(rq||[]).some(r=>(r.type==='field_meeting'||r.type==='monthly_leave') && isExcusing(r));
+    if(!excused && !confirm('인정되는 사전신청이 없는 직출입니다.\n체크인하면 \'지각\'으로 기록됩니다. 계속할까요?')){ cancelCheckin(); return; }
+  }
   // v1.12 기기 고정 — 첫 출근체크한 기기(폰)에 고정, 이후 다른 기기 차단
   const dev=getDeviceId();
   const {data:meRow} = await sb.from('att_members').select('device_id').eq('id',ME.id).maybeSingle();
@@ -634,7 +800,7 @@ async function saveCheckin(mode, gps, memo, photo){
   if(boundDev && boundDev!==dev){
     toast('처음 출근체크한 기기(폰)에서만 체크할 수 있습니다 — 관리자에게 기기 초기화를 요청하세요'); return;
   }
-  if(!boundDev){ await sb.from('att_members').update({device_id:dev}).eq('id',ME.id); const mm=MEMBERS.find(x=>String(x.id)===String(ME.id)); if(mm) mm.device_id=dev; }
+  if(!boundDev){ await sb.from('att_members').update({device_id:dev}).eq('id',ME.id); }
   // v1.9 첫 체크인(등록 직후) 여부 — 유예용. 주말·공휴일 여부 — 유예용
   const {data:prior} = await sb.from('att_records').select('id').eq('member_id',ME.id).limit(1);
   const isFirst = !(prior && prior.length);
@@ -663,7 +829,7 @@ async function saveCheckin(mode, gps, memo, photo){
     }
   }
   // 직출: 사전신청 매칭 — v1.20 전날 20시 전에 낸 현장미팅만 인정
-  let requestId=null, fieldOk=true;
+  let requestId=null, fieldOk=true, photoField=false;
   const {data:todayReqs} = await sb.from('att_requests').select('id,type,status,auto_flag').eq('member_id',ME.id).eq('req_date',todayKST()).neq('status','rejected');
   const onLeave=(todayReqs||[]).some(r=>r.type==='monthly_leave' && isExcusing(r));
   const freeDay = nonWork || onLeave;   // 주말·공휴일·월차는 지각 판정 없음
@@ -671,6 +837,11 @@ async function saveCheckin(mode, gps, memo, photo){
     const hit=(todayReqs||[]).find(r=>r.type==='field_meeting' && isExcusing(r));
     if(hit){ requestId=hit.id; fieldOk=true; } else { fieldOk=false; }
     if(!fieldOk && !freeDay) memo=(memo?memo+' ':'')+'(사전신청 없는 직출)';
+  }
+  // v2.0 현장미팅 신청자가 위치 오류로 사진 체크하면 직출로 인정
+  if(mode==='photo'){
+    const hit=(todayReqs||[]).find(r=>r.type==='field_meeting' && isExcusing(r));
+    if(hit){ requestId=hit.id; photoField=true; }
   }
   // v1.16 좌표 → 주소 변환 (GPS 있을 때만, 실패 시 null)
   let checkAddr=null;
@@ -683,11 +854,12 @@ async function saveCheckin(mode, gps, memo, photo){
   // 상태/페널티 판정 — v1.13 주말·공휴일 자율체크(정시) · 첫 체크인은 상태만 정확히(벌금 면제)
   //                      v1.14 photo(오류 백업) = office와 동일하되 마감 +5분 여유
   let status, fine=null;
-  if(mode==='field'){
+  if(photoField){ status='field_ok'; }
+  else if(mode==='field'){
     if(freeDay){ status='field_ok'; }
     else { status= fieldOk?'field_ok':'late'; if(!fieldOk && !isFirst) fine={type:'late', base:SETTINGS.fine_late}; }
   } else {
-    const ws = hm5(ME.work_start_override||SETTINGS.work_start);
+    const ws = startOf(ME);
     const cutoff = (mode==='photo') ? addMinutes(ws,5) : ws;   // 오류 사진 체크만 5분 여유
     const late=isLate(row.check_time, cutoff);
     if(freeDay){ status='ontime'; }
@@ -753,6 +925,15 @@ async function viewProof(id){
   $('rulesBody').innerHTML='<p class="rules-li">'+esc(r.reason||'')+'</p>'+(ok?'<img src="'+esc(r.photo_url)+'" alt="증빙서류" style="width:100%;border-radius:12px">':'<p class="muted">사진이 없습니다 (보관 기간 경과)</p>');
   $('rulesModal').classList.remove('hide');
 }
+// v1.22 타임마크 사진 보기 (관리자)
+async function viewRecordPhoto(id){
+  const {data:r}=await sb.from('att_records').select('name,work_date,check_time,photo_url').eq('id',id).maybeSingle();
+  if(!r){ toast('기록을 찾을 수 없습니다'); return; }
+  $('rulesTitle').textContent='📎 타임마크 사진 — '+r.name+' '+r.work_date;
+  const ok=r.photo_url && /^data:image\//.test(r.photo_url);
+  $('rulesBody').innerHTML=(r.check_time?'<p class="rules-li">업로드 시각 '+kstHM(r.check_time)+'</p>':'')+(ok?'<img src="'+esc(r.photo_url)+'" alt="타임마크 사진" style="width:100%;border-radius:12px">':'<p class="muted">사진이 없습니다 (보관 기간 경과)</p>');
+  $('rulesModal').classList.remove('hide');
+}
 function closeRules(){ $('rulesModal').classList.add('hide'); }
 // v1.18 홈 화면 아이콘 만들기 — 안드로이드/크롬은 바로 설치, 아이폰은 방법 안내
 async function installApp(){
@@ -791,14 +972,16 @@ async function copyAppUrl(){
 }
 function showRules(){
   $('rulesTitle').textContent='📋 출근체크 기준';
-  const s=SETTINGS||{}; const ws=hm5(s.work_start), fc=hm5(s.field_cutoff||'10:30'), lim=s.leave_monthly_limit||1, dh=s.report_deadline_hour||20;
+  const s=SETTINGS||{}; const mws=hm5(s.manager_work_start||'09:00'), mgr=!!ME&&ME.role==='manager';
+  const ws=mgr?mws:hm5(s.work_start), fc=hm5(s.field_cutoff||'10:30'), lim=s.leave_monthly_limit||1, dh=s.report_deadline_hour||20;
   const dt=(dh>12?'저녁 '+(dh-12):String(dh))+'시';
   const fl=won(s.fine_late||20000), fa=won(s.fine_absent||50000), od=won(s.overdue_per_day||10000);
   const sec=(title,items)=>'<div class="rules-h">'+title+'</div><ul class="rules-ul">'+items.map(i=>'<li>'+i+'</li>').join('')+'</ul>';
   $('rulesBody').innerHTML =
-    sec('⏰ 출근 시간 (전 팀원)',[
+    sec('⏰ 출근 시간 ('+(mgr?'팀 관리자':'팀원')+')',[
       '월~금 <b>'+ws+'까지</b> 출근체크',
       '<b>'+addMinutes(ws,1)+'부터 지각</b>',
+      ...(mgr?[]:['팀 관리자는 <b>'+mws+'까지</b>']),
       '오후 <b>1:00</b>까지 체크가 없으면 <b>무단결근</b>'])+
     sec('🏢 사무실 출근',[
       '사무실에 도착해서 <b>[사무실 출근]</b> 버튼 → 위치 확인',
@@ -807,8 +990,8 @@ function showRules(){
       '<b>전날 '+dt+'까지 현장미팅 사전신청 필수</b>',
       '사전신청 없이 직출하면 <b>지각 처리</b>',
       '미팅 장소에 도착해서 <b>[직출(현장)]</b> 버튼으로 체크',
-      '서울·경기권은 <b>'+fc+' 이후 미팅이면 사무실 출근 후 이동</b>',
-      '<b>'+fc+' 이전의 이른 미팅</b>만 직출 인정 (지방권은 예외)'])+
+      '<b>서울·경기·인천</b>: <b>'+fc+' 이후 미팅은 사무실 출근 후 이동</b> (직출 불인정)',
+      '<b>그 외 지역</b>: 미팅 시각과 관계없이 바로 직출 가능 (현장 도착 후 체크)'])+
     sec('📝 사전신청 (전날 '+dt+'까지)',[
       '<b>현장미팅</b> — 미팅 시작시간·지역을 꼭 입력',
       '<b>월차</b> — 월 <b>'+lim+'회</b>, 사유 적지 않음',
@@ -845,7 +1028,10 @@ async function submitRequest(){
     if(!region){ toast('미팅 지역을 입력하세요'); return; }
   }
   // v1.20 전날 20시 마감 — 지나면 접수하지 않음
+  // v1.22 서울·경기·인천은 지방권이 아님 + 기준 시각 이후 미팅은 직출 신청 불가(사무실 출근 후 이동)
+  if(regional && /서울|경기|인천/.test(region)){ alert('서울·경기·인천은 지방권이 아닙니다.\n\'지방권(수도권 외)\' 체크를 해제해 주세요.'); return; }
   const flag=reqAutoFlag(type,reqDate,meetTime,regional);
+  if(flag==='after_cutoff'){ alert('서울·경기·인천은 '+(SETTINGS.field_cutoff||'10:30')+' 이후 미팅이면 직출 신청 대상이 아닙니다.\n사무실에 출근한 뒤 이동해 주세요.'); return; }
   if(flag==='late_report'){ toast('마감(전날 '+(SETTINGS.report_deadline_hour||20)+'시)이 지나 신청할 수 없습니다'); return; }
   const {data:mine} = await sb.from('att_requests').select('id,type,req_date,status').eq('member_id',ME.id).eq('type',type).neq('status','rejected');
   if((mine||[]).some(r=>r.req_date===reqDate)){ toast('이미 신청한 날짜입니다'); return; }
@@ -857,9 +1043,7 @@ async function submitRequest(){
   const {error}=await sb.from('att_requests').insert({member_id:ME.id,name:ME.name,req_date:reqDate,type,
     meeting_time:meetTime, is_regional:regional, region:region||null, auto_flag:flag});
   if(error){ toast('신청 오류: '+error.message); return; }
-  let msg='신청 완료';
-  if(flag==='after_cutoff') msg='신청됨 — 미팅이 '+(SETTINGS.field_cutoff||'10:30')+' 이후라 사무실 출근 후 이동 대상입니다(관리자 확인)';
-  toast(msg);
+  toast('신청 완료');
   $('reqForm').classList.add('hide');
   await renderToday(); await renderMyRequests(); await renderMySummary();
 }
@@ -896,24 +1080,77 @@ async function renderMySummary(){
     <div><div class="n" style="color:var(--amber)">${won(unpaid)}</div><div class="l">미납</div></div>`;
 }
 
+/* ----- v1.22 팀별 벌금 입금 계좌 (번호는 코드에 넣지 않고 DB 설정에만 저장) ----- */
+async function loadAccounts(){
+  const {data}=await sb.rpc('att_accounts');
+  SETTINGS.fine_accounts=data||{};
+  return SETTINGS.fine_accounts;
+}
+async function renderAccount(){
+  const a=(await loadAccounts())[ME.team||''];
+  $('mAccount').innerHTML = (a&&a.number) ? `<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:14px;padding:12px 14px;margin-bottom:12px">
+    <div class="muted" style="font-size:12px;font-weight:800">💳 ${esc(ME.team||'')} 벌금 입금 계좌</div>
+    <div style="font-size:16px;font-weight:800;margin-top:4px">${esc(a.bank)} ${esc(a.number)}</div>
+    <div class="muted" style="font-size:13px">예금주 <b>${esc(a.holder)}</b></div>
+    <button class="btn" style="margin-top:8px" onclick="copyAccount()">📋 계좌번호 복사</button></div>` : '';
+}
+async function copyAccount(){
+  const a=(SETTINGS.fine_accounts||{})[ME.team||'']; if(!a) return;
+  const num=String(a.number).replace(/[^0-9]/g,'');   // 은행 앱에 바로 붙여넣기 좋게 숫자만
+  try{ await navigator.clipboard.writeText(num); toast(a.bank+' 계좌번호를 복사했습니다'); }
+  catch(e){ window.prompt('길게 눌러 복사하세요', num); }
+}
+let acctTeams=[];
+async function renderAcctForm(){
+  const acc=await loadAccounts();
+  const {data:mem}=await sb.from('att_members').select('team').eq('active',true);
+  acctTeams = isAdmin() ? [...new Set((SETTINGS.teams||[]).concat((mem||[]).map(m=>m.team), Object.keys(acc)).filter(Boolean))].sort()
+                        : [ME.team].filter(Boolean);
+  if(!$('acTeam')) return;
+  $('acTeam').innerHTML = acctTeams.length ? acctTeams.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('') : '<option value="">팀원을 먼저 추가하세요</option>';
+  fillAcct();
+}
+function fillAcct(){
+  const a=(SETTINGS.fine_accounts||{})[$('acTeam').value]||{};
+  $('acBank').value=a.bank||''; $('acNum').value=a.number||''; $('acHolder').value=a.holder||'';
+}
+async function saveAccount(){
+  const team=$('acTeam').value, bank=$('acBank').value.trim(), number=$('acNum').value.trim(), holder=$('acHolder').value.trim();
+  if(!team){ toast('팀을 선택하세요'); return; }
+  const empty=!bank && !number && !holder;
+  if(!empty && (!bank||!number||!holder)){ toast('은행·계좌번호·예금주를 모두 입력하세요'); return; }
+  if(!empty && !/^[0-9][0-9\- ]{5,}$/.test(number)){ toast('계좌번호는 숫자와 - 만 입력하세요'); return; }
+  if(!confirm(empty ? team+' 계좌를 지울까요?' : team+' 벌금 계좌를 저장할까요?\n\n'+bank+' '+number+'\n예금주 '+holder)) return;
+  const {error}=await sb.rpc('att_save_account',{p_team:team, p_acc: empty?null:{bank,number,holder}});
+  if(error){ toast('저장 오류: '+error.message); return; }
+  await loadAccounts(); toast(empty?'계좌를 지웠습니다':team+' 계좌 저장 완료');
+}
+
 /* ===================== 관리자 ===================== */
 let curTab='today';
-function openAdmin(){ show('scr-admin'); $('topTitle').textContent='관리자(SM)'; adminTab('today'); }
+function openAdmin(){
+  show('scr-admin');
+  $('topTitle').textContent = isAdmin() ? '시스템 관리자' : (ME.role==='branch' ? '지점장' : (ME.team||'')+' 팀 관리자');
+  $('aBackBtn').classList.toggle('hide', isAdmin());   // 팀 관리자·지점장은 내 출근 화면으로 돌아갈 수 있음
+  statTeam=''; adminTab('today');
+}
 function adminTab(t){ curTab=t; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
-  if(t==='today') adminToday(); else if(t==='req') adminReq(); else if(t==='fine') adminFine(); else adminSet(); }
+  if(t==='today') adminToday(); else if(t==='req') adminReq(); else if(t==='fine') adminFine(); else if(t==='stat') adminStat(); else adminSet(); }
 
 /* --- 오늘 현황 --- */
 let adminDate=null;
 async function adminToday(){
   if(!adminDate) adminDate=todayKST();
   const body=$('adminBody');
-  body.innerHTML=`<div class="card"><h3>날짜</h3><input id="adDate" type="date" value="${adminDate}" onchange="adminDate=this.value;adminToday()"></div><div id="urgentList"></div><div id="todayList"></div>`;
+  body.innerHTML=`<div class="card"><h3>날짜</h3><input id="adDate" type="date" value="${adminDate}" onchange="adminDate=this.value;adminToday()"></div><div id="signupList"></div><div id="urgentList"></div><div id="todayList"></div>`;
+  await renderSignups();
   const d=adminDate;
-  if(d===todayKST()){ await autoSweepAbsent(d); await cleanupOldPhotos(); }  // v1.14 13시↑ 자동 무단결근 + 사진 정리
-  const {data:ms}=await sb.from('att_members').select('*').eq('active',true).order('team').order('name');
+  if(d===todayKST()){ await autoSweepAbsent(d); if(isAdmin()) await cleanupOldPhotos(); }  // v1.14 13시↑ 자동 무단결근 + 사진 정리
+  const ms=(await loadMemberMap()).filter(m=>m.active && !isOff(m));
   const {data:recs}=await sb.from('att_records').select('*').eq('work_date',d);
   const recMap={}; (recs||[]).forEach(r=>recMap[r.member_id]=r);
-  const {data:dayReqs}=await sb.from('att_requests').select('member_id,type,status,auto_flag').eq('req_date',d).neq('status','rejected');
+  const {data:dayAll}=await sb.rpc('att_day_reqs',{p_date:d});
+  const dayReqs=(dayAll||[]).filter(r=>r.status!=='rejected');
   const leaveSet=new Set((dayReqs||[]).filter(r=>r.type==='monthly_leave'&&isExcusing(r)).map(r=>r.member_id));
   const urgSet=new Set((dayReqs||[]).filter(r=>r.type==='urgent'&&r.status==='pending').map(r=>r.member_id));
   await renderUrgentReview();
@@ -927,12 +1164,13 @@ async function adminToday(){
     if(r){
       let b={ontime:['b-green','정상출근'],late:['b-red','지각'],field_ok:['b-blue','직출'],field_noreport:['b-amber','직출(무보고)'],absent:['b-red','무단결근'],holiday:['b-gray','휴일'],excused:['b-gray','휴일']}[r.status]||['b-gray',r.status||'체크'];
       let loc=(r.lat&&r.lng)?` <a class="maplink" href="${mapLink(r.lat,r.lng)}" target="_blank">📍</a>`:'';
-      if(r.photo_url) loc+=' 📎';
+      if(r.photo_url) loc+=` <button class="btn ghost mini" onclick="viewRecordPhoto(${r.id})">📎 사진</button>`;
       if(r.mode==='office' && r.net_ok===false) loc+=' <span class="badge b-amber">사무실망✗</span>';
       if(r.mode==='office' && r.check_dist!=null) loc+=' <span class="muted">'+r.check_dist+'m</span>';
       right=`<span class="badge ${b[0]}">${b[1]}</span> <span class="muted">${r.check_time?kstHM(r.check_time):''}</span>${loc}`;
       // 관리자 조정: 비정상(지각/무보고/무단결근/휴일)엔 '취소(정상출근)'·'휴일'
-      if(['late','field_noreport','absent','excused'].includes(r.status)){
+      if(!canManage(m)){ /* 조회만 */ }
+      else if(['late','field_noreport','absent','excused'].includes(r.status)){
         right+=` <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button> <button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button>`;
       } else if(r.status==='holiday'){
         right+=` <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button>`;
@@ -947,6 +1185,8 @@ async function adminToday(){
       right='<span class="badge b-gray">대기</span>';      // 첫 로그인 당일까지는 체크 안 함(다음날부터)
     } else if((m.exempt_weekdays||[]).includes(wi)){
       right='<span class="badge b-gray">휴무(규칙)</span>';
+    } else if(!canManage(m)){
+      right='<span class="badge b-gray">미체크</span>';
     } else {
       right=`<button class="btn red mini" onclick="markAbsent(${m.id},'${esc(m.name)}')">무단결근</button> <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button> <button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button>`;
     }
@@ -982,12 +1222,31 @@ async function markHoliday(id,name,date){
 
 /* --- v1.20 긴급사유 검토 --- */
 async function approveUrgent(memberId,date){
-  await sb.from('att_requests').update({status:'approved',decided_by:'SM',decided_at:new Date().toISOString()}).eq('member_id',memberId).eq('req_date',date).eq('type','urgent').eq('status','pending');
+  await sb.from('att_requests').update({status:'approved',decided_by:ME.name,decided_at:new Date().toISOString()}).eq('member_id',memberId).eq('req_date',date).eq('type','urgent').eq('status','pending');
+}
+async function renderSignups(){
+  const el=$('signupList'); if(!el) return;
+  const {data}=await sb.rpc('att_signups_list');
+  if(!data||!data.length){ el.innerHTML=''; return; }
+  el.innerHTML='<div class="card"><h3>🙋 가입 대기 '+data.length+'명</h3>'+data.map(q=>`<div class="row" style="display:block"><b>${esc(q.name)}</b> <span class="muted">${esc(q.team)} · ${fmtPhone(q.phone)}</span>${q.new_name!==q.name?'<div class="muted">동명이인 → <b>'+esc(q.new_name)+'</b>(으)로 등록됩니다</div>':''}<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px"><button class="btn green mini" onclick="approveSignup(${q.id})">승인</button> <button class="btn ghost mini" onclick="rejectSignup(${q.id})">거절</button></div></div>`).join('')+'</div>';
+}
+async function approveSignup(id){
+  const {data,error}=await sb.rpc('att_approve',{p_id:id});
+  if(error){ toast('승인 오류: '+error.message); return; }
+  if(data.error){ toast(data.error==='member'?'이미 등록된 번호입니다. 거절해 주세요':'이미 처리된 신청입니다'); await renderSignups(); return; }
+  toast(data.name+' 승인 완료'); await adminToday();
+}
+async function rejectSignup(id){
+  if(!confirm('이 가입 신청을 거절할까요?')) return;
+  const {error}=await sb.rpc('att_reject',{p_id:id});
+  if(error){ toast('처리 오류: '+error.message); return; }
+  toast('거절했습니다'); await renderSignups();
 }
 async function renderUrgentReview(){
   const el=$('urgentList'); if(!el) return;
-  const {data:list}=await sb.from('att_requests').select('id,member_id,name,req_date,reason').eq('type','urgent').eq('status','pending').order('req_date');
-  if(!list||!list.length){ el.innerHTML=''; return; }
+  const {data:all0}=await sb.from('att_requests').select('id,member_id,name,req_date,reason').eq('type','urgent').eq('status','pending').order('req_date');
+  const list=(all0||[]).filter(q=>canManage(MEMMAP[q.member_id]));
+  if(!list.length){ el.innerHTML=''; return; }
   let html='<div class="card" style="border:2px solid #fbbf24"><h3 style="color:#b45309">🚨 긴급사유 검토 '+list.length+'건</h3>';
   for(const q of list){
     const {data:rec}=await sb.from('att_records').select('status,check_time').eq('member_id',q.member_id).eq('work_date',q.req_date).maybeSingle();
@@ -1011,7 +1270,7 @@ async function decideUrgent(id,action){
   if(!confirm(q.name+' '+q.req_date+' 긴급사유를 ['+word+'] 할까요?')) return;
   if(action==='normal'){ await markNormal(q.member_id,q.name,q.req_date); return; }
   if(action==='holiday'){ await markHoliday(q.member_id,q.name,q.req_date); return; }
-  const {error}=await sb.from('att_requests').update({status:'rejected',decided_by:'SM',decided_at:new Date().toISOString()}).eq('id',id);
+  const {error}=await sb.from('att_requests').update({status:'rejected',decided_by:ME.name,decided_at:new Date().toISOString()}).eq('id',id);
   if(error){ toast('처리 오류: '+error.message); return; }
   await applyRejection(q);
   toast(q.name+' 긴급사유 반려'); adminToday();
@@ -1036,34 +1295,41 @@ async function applyRejection(q){
 /* --- 사전신청 --- */
 async function adminReq(){
   const ym=todayKST().slice(0,7);
-  const {data:reqs}=await sb.from('att_requests').select('id,name,req_date,type,meeting_time,is_regional,region,status,auto_flag,reason').gte('req_date',ym+'-01').order('submitted_at',{ascending:false});
+  await loadMemberMap();
+  const {data:all0}=await sb.from('att_requests').select('id,member_id,name,req_date,type,meeting_time,is_regional,region,status,auto_flag,reason').gte('req_date',ym+'-01').order('submitted_at',{ascending:false});
+  const reqs=(all0||[]).filter(r=>MEMMAP[r.member_id] && canSee(MEMMAP[r.member_id]));
   let html='<div class="card"><h3>사전신청 (이번 달)</h3>';
   (reqs||[]).forEach(r=>{
     const ty=reqLabel(r.type);
     const stB=r.status==='approved'?'<span class="badge b-green">승인</span>':r.status==='rejected'?'<span class="badge b-red">반려</span>':'<span class="badge b-gray">대기</span>';
     let warn='';
     if(r.auto_flag==='late_report')warn='<div class="flaglist">⚠ 전날 20시 기한 초과</div>';
-    if(r.auto_flag==='after_cutoff')warn='<div class="flaglist">⚠ 미팅 '+(SETTINGS.field_cutoff||'10:30')+' 이후(사무실 출근 후 이동 대상)</div>';
+    if(r.auto_flag==='after_cutoff')warn='<div class="flaglist">⚠ 미팅 '+(SETTINGS.field_cutoff||'10:30')+' 이후(직출 불인정 · 출근 후 이동)</div>';
     let btns = r.status==='pending' ? `<button class="btn green mini" onclick="decideReq(${r.id},'approved')">승인</button> <button class="btn red mini" onclick="decideReq(${r.id},'rejected')">반려</button>` : `<button class="btn ghost mini" onclick="decideReq(${r.id},'pending')">↺</button>`;
     // 긴급사유는 '오늘 현황' 상단에서 처리 (기록·벌금이 함께 바뀌어야 함)
     if(r.type==='urgent') btns=`<button class="btn ghost mini" onclick="viewProof(${r.id})">📎 증빙</button>`+(r.status==='pending'?'<div class="muted" style="font-size:11px;margin-top:4px">오늘 현황에서 처리</div>':'');
-    html+=`<div class="row"><div><b>${esc(r.name)}</b> · ${r.req_date} <span class="badge b-violet">${ty}</span>${r.is_regional?' <span class="badge b-blue">지방</span>':''}${r.meeting_time?' <span class="muted">'+r.meeting_time+'</span>':''}${r.region?' <span class="muted">· 📍'+esc(r.region)+'</span>':''}${r.reason?'<div class="muted">'+esc(r.reason)+'</div>':''}${warn}<div style="margin-top:4px">${stB}</div></div><div style="text-align:right;min-width:92px">${btns}</div></div>`;
+    if(!canManage(MEMMAP[r.member_id])) btns = r.type==='urgent' ? `<button class="btn ghost mini" onclick="viewProof(${r.id})">📎 증빙</button>` : '';
+    html+=`<div class="row"><div><b>${esc(r.name)}</b> <span class="muted">${esc(MEMMAP[r.member_id].team||'')}</span> · ${r.req_date} <span class="badge b-violet">${ty}</span>${r.is_regional?' <span class="badge b-blue">지방</span>':''}${r.meeting_time?' <span class="muted">'+r.meeting_time+'</span>':''}${r.region?' <span class="muted">· 📍'+esc(r.region)+'</span>':''}${r.reason?'<div class="muted">'+esc(r.reason)+'</div>':''}${warn}<div style="margin-top:4px">${stB}</div></div><div style="text-align:right;min-width:92px">${btns}</div></div>`;
   });
   if(!reqs||!reqs.length) html+='<p class="muted">신청 내역이 없습니다.</p>';
   html+='</div>';
   $('adminBody').innerHTML=html;
 }
 async function decideReq(id,status){
-  await sb.from('att_requests').update({status,decided_by:'SM',decided_at:new Date().toISOString()}).eq('id',id);
+  await sb.from('att_requests').update({status,decided_by:ME.name,decided_at:new Date().toISOString()}).eq('id',id);
   adminReq();
 }
 
 /* --- 월별·페널티 --- */
+// v1.22 다음 달 1일 (30일·28일인 달도 조회되도록)
+function nextMonthStart(ym){ const [y,m]=ym.split('-').map(Number); return m===12?(y+1)+'-01-01':y+'-'+String(m+1).padStart(2,'0')+'-01'; }
 let fineYM=null;
 async function adminFine(){
   if(!fineYM) fineYM=todayKST().slice(0,7);
   await loadHolds();
-  const {data:fines}=await sb.from('att_fines').select('*').gte('fine_date',fineYM+'-01').lte('fine_date',fineYM+'-31').order('fine_date',{ascending:false});
+  await loadMemberMap();
+  const {data:all0}=await sb.from('att_fines').select('*').gte('fine_date',fineYM+'-01').lt('fine_date',nextMonthStart(fineYM)).order('fine_date',{ascending:false});
+  const fines=(all0||[]).filter(f=>MEMMAP[f.member_id] && canSee(MEMMAP[f.member_id]));
   let unpaid=0,paid=0,waived=0;
   (fines||[]).forEach(f=>{ const c=fineCalc(f); if(f.waived)waived+=f.base_amount; else if(f.paid)paid+=c.total; else if(!c.held)unpaid+=c.total; });
   const tyName={late:'지각',field_noreport:'직출 무보고',personal_violation:'개인일정 위반',absent:'무단결근'};
@@ -1079,13 +1345,14 @@ async function adminFine(){
     let st = f.waived?'<span class="badge b-gray">면제</span>': f.paid?'<span class="badge b-green">완납</span>':c.held?'<span class="badge b-violet">보류(긴급사유 검토)</span>':'<span class="badge b-red">미납</span>';
     let od = (!f.waived && c.overdue>0)?` <span class="muted">(+연체 ${won(c.overdue)}/${c.days}일)</span>`:'';
     let act='';
-    if(!f.waived){
+    if(!canManage(MEMMAP[f.member_id])){ /* 조회만 */ }
+    else if(!f.waived){
       act += f.paid ? `<button class="btn ghost mini" onclick="togglePaid(${f.id},false)">입금취소</button>` : `<button class="btn green mini" onclick="togglePaid(${f.id},true)">입금완료</button>`;
       act += ` <button class="btn gray mini" onclick="waiveFine(${f.id})">면제</button>`;
     } else {
       act = `<button class="btn ghost mini" onclick="unwaiveFine(${f.id})">면제취소</button>`;
     }
-    html+=`<div class="row"><div><b>${esc(f.name)}</b> · ${f.fine_date}<br><span class="badge b-amber">${tyName[f.type]||f.type}</span> <b>${won(f.waived?0:c.total)}</b>${od} ${st}</div><div style="text-align:right;min-width:100px">${act}</div></div>`;
+    html+=`<div class="row"><div><b>${esc(f.name)}</b> <span class="muted">${esc(MEMMAP[f.member_id].team||'')}</span> · ${f.fine_date}<br><span class="badge b-amber">${tyName[f.type]||f.type}</span> <b>${won(f.waived?0:c.total)}</b>${od} ${st}</div><div style="text-align:right;min-width:100px">${act}</div></div>`;
   });
   if(!fines||!fines.length) html+='<p class="muted">해당 월 페널티가 없습니다.</p>';
   html+='</div>';
@@ -1100,10 +1367,100 @@ async function waiveFine(id){
 }
 async function unwaiveFine(id){ await sb.from('att_fines').update({waived:false}).eq('id',id); adminFine(); }
 
+/* --- v1.21 인원별 통계 (월별·연도별) --- */
+let statMode='month', statYM=null, statYear=null, statDay=null, statTeam='';
+// 한 번에 1,000줄까지만 내려오므로 나눠서 모두 읽기
+async function fetchPeriod(table, cols, dateCol, from, to){
+  let out=[];
+  for(let i=0;;i+=1000){
+    const {data,error}=await sb.from(table).select(cols).gte(dateCol,from).lt(dateCol,to).order('id').range(i,i+999);
+    if(error) throw error;
+    out=out.concat(data||[]);
+    if(!data || data.length<1000) return out;
+  }
+}
+async function adminStat(){
+  const today=todayKST();
+  if(!statYM) statYM=today.slice(0,7);
+  if(!statYear) statYear=today.slice(0,4);
+  if(!statDay) statDay=today;
+  const isMonth=statMode==='month', isDay=statMode==='day';
+  const [y,m]=statYM.split('-').map(Number);
+  const from=isDay?statDay:isMonth?statYM+'-01':statYear+'-01-01';
+  const to=isDay?addDays(statDay,1):isMonth?nextMonthStart(statYM):(+statYear+1)+'-01-01';
+  let mem,recs,fines,reqs;
+  try{
+    await loadHolds();
+    mem=(await loadMemberMap()).filter(m=>!isOff(m));
+    [recs,fines,reqs]=await Promise.all([
+      fetchPeriod('att_records','id,member_id,work_date,status','work_date',from,to),
+      fetchPeriod('att_fines','id,member_id,fine_date,base_amount,paid,paid_date,waived,overdue_from','fine_date',from,to),
+      fetchPeriod('att_requests','id,member_id,req_date,type,status,auto_flag','req_date',from,to)
+    ]);
+  }catch(e){ if(curTab==='stat') $('adminBody').innerHTML='<div class="card"><p class="muted">통계를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러주세요.</p></div>'; return; }
+  if(curTab!=='stat') return;
+  const teams=[...new Set(mem.map(x=>x.team).filter(Boolean))].sort();
+  // 당일(오늘): 아직 기록이 없는 미체크 인원
+  const noshow=(isDay && statDay===today) ? new Set((await getNoShows(today)).map(x=>x.id)) : new Set();
+  const rowsAll=mem.map(p=>{
+    const mine=recs.filter(x=>x.member_id===p.id);
+    const q=reqs.filter(x=>x.member_id===p.id);
+    const leaveDays=new Set(q.filter(x=>x.type==='monthly_leave' && isExcusing(x) && x.req_date<=today).map(x=>x.req_date));
+    mine.filter(x=>x.status==='holiday'||x.status==='excused').forEach(x=>leaveDays.add(x.work_date));
+    const count=(...st)=>mine.filter(x=>st.includes(x.status)).length;
+    let fine=0, unpaid=0;
+    fines.filter(f=>f.member_id===p.id && !f.waived).forEach(f=>{ const c=fineCalc(f); fine+=c.total; if(!f.paid && !c.held) unpaid+=c.total; });
+    const has=mine.length||q.length||fine;
+    return {p, has, none:noshow.has(p.id)?1:0, ontime:count('ontime'), late:count('late'), field:count('field_ok','field_noreport'), absent:count('absent'),
+      leave:leaveDays.size, urgent:q.filter(x=>x.type==='urgent').length, fine, unpaid,
+      months:Array.from({length:12},(_,i)=>mine.filter(x=>(x.status==='late'||x.status==='absent') && +x.work_date.slice(5,7)===i+1).length)};
+  }).filter(r=>r.p.active || r.has);
+  const rows=rowsAll.filter(r=>!statTeam || r.p.team===statTeam);
+  const sum=k=>rows.reduce((a,r)=>a+r[k],0);
+  const num=n=>(Number(n)||0).toLocaleString('ko-KR');
+  const red=v=>v?' class="r"':'';
+  const years=[]; for(let i=2026;i<=+today.slice(0,4);i++) years.push(String(i));
+  const label=isDay? statDay+' ('+wdName(statDay)+')' : isMonth? y+'년 '+m+'월' : statYear+'년';
+  let html=`<div class="card">
+    <div style="display:flex;gap:7px;margin-bottom:10px">
+      <div class="tab ${isDay?'on':''}" onclick="statMode='day';adminStat()">당일</div>
+      <div class="tab ${isMonth?'on':''}" onclick="statMode='month';adminStat()">월별</div>
+      <div class="tab ${statMode==='year'?'on':''}" onclick="statMode='year';adminStat()">연도별</div>
+    </div>
+    ${isDay?`<input id="statDay" type="date" value="${statDay}" onchange="if(this.value){statDay=this.value;adminStat()}">`
+      :isMonth?`<input id="statYM" type="month" value="${statYM}" onchange="if(this.value){statYM=this.value;adminStat()}">`
+             :`<select id="statYear" onchange="statYear=this.value;adminStat()">${years.map(v=>`<option value="${v}" ${v===statYear?'selected':''}>${v}년</option>`).join('')}</select>`}
+    <select id="statTeam" class="${seesAll()?'':'hide'}" style="margin-top:8px" onchange="statTeam=this.value;adminStat()"><option value="">전체 팀</option>${teams.map(t=>`<option value="${esc(t)}" ${t===statTeam?'selected':''}>${esc(t)}</option>`).join('')}</select>
+  </div>`;
+  // 팀별 한눈에 보기 (시스템 관리자·지점장처럼 여러 팀을 볼 때)
+  if(seesAll() && teams.length>1){
+    const all=mem.filter(x=>x.active).length;
+    html+='<div class="card"><h3>'+label+' 팀별 요약</h3><div class="tblwrap"><table class="stat" id="teamTable"><tr><th>팀</th><th>인원</th><th>정상</th><th>지각</th><th>직출</th><th>결근</th><th>휴가</th>'+(isDay?'<th>미체크</th>':'<th>벌금</th><th>미납</th>')+'</tr>'+
+      teams.map(t=>{ const rs=rows.filter(r=>r.p.team===t), all_=mem.filter(x=>x.active&&x.team===t).length;
+        const tr=rowsAll.filter(r=>r.p.team===t), S=k=>tr.reduce((a,r)=>a+r[k],0);
+        return '<tr><td>'+esc(t)+'</td><td>'+all_+'</td><td>'+S('ontime')+'</td><td'+red(S('late'))+'>'+S('late')+'</td><td>'+S('field')+'</td><td'+red(S('absent'))+'>'+S('absent')+'</td><td>'+S('leave')+'</td>'+
+          (isDay?'<td'+red(S('none'))+'>'+S('none')+'</td>':'<td>'+num(S('fine'))+'</td><td'+red(S('unpaid'))+'>'+num(S('unpaid'))+'</td>')+'</tr>'; }).join('')+'</table></div></div>';
+  }
+  html+=`<div class="card"><h3>${label} 인원별 통계</h3>`;
+  if(!rows.length){ $('adminBody').innerHTML=html+'<p class="muted">팀원이 없습니다.</p></div>'; return; }
+  html+='<div class="tblwrap"><table class="stat" id="statTable"><tr><th>이름</th><th>정상</th><th>지각</th><th>직출</th><th>결근</th><th>휴가</th><th>긴급</th><th>벌금</th><th>미납</th></tr>';
+  rows.forEach(r=>{
+    html+=`<tr><td>${esc(r.p.name)}</td><td>${r.ontime}</td><td${red(r.late)}>${r.late}</td><td>${r.field}</td><td${red(r.absent)}>${r.absent}</td><td>${r.leave}</td><td>${r.urgent}</td><td>${num(r.fine)}</td><td${red(r.unpaid)}>${num(r.unpaid)}</td></tr>`;
+  });
+  html+=`<tr class="sum"><td>합계</td><td>${sum('ontime')}</td><td>${sum('late')}</td><td>${sum('field')}</td><td>${sum('absent')}</td><td>${sum('leave')}</td><td>${sum('urgent')}</td><td>${num(sum('fine'))}</td><td>${num(sum('unpaid'))}</td></tr></table></div>
+    <p class="muted" style="font-size:11.5px;margin-top:8px">${isDay&&noshow.size?'아직 체크하지 않은 인원: '+rows.filter(r=>r.none).map(r=>esc(r.p.name)).join(', ')+'<br>':''}벌금·미납 단위: 원 (연체료 포함, 면제 제외) · 휴가: 월차+휴일 처리 · 긴급: 긴급사유 제출 횟수</p></div>`;
+  if(statMode==='year'){
+    html+='<div class="card"><h3>월별 추이 (지각+결근 횟수)</h3><div class="tblwrap"><table class="stat" id="statTrend"><tr><th>이름</th>'+Array.from({length:12},(_,i)=>'<th>'+(i+1)+'월</th>').join('')+'</tr>'+
+      rows.map(r=>'<tr><td>'+esc(r.p.name)+'</td>'+r.months.map(v=>'<td'+red(v)+'>'+(v||'·')+'</td>').join('')+'</tr>').join('')+'</table></div></div>';
+  }
+  $('adminBody').innerHTML=html;
+}
+
 /* --- 설정 --- */
 async function adminSet(){
   const s=SETTINGS;
   $('adminBody').innerHTML=`
+  <div id="setGlobal">
   <div class="card"><h3>사무실 기준 위치 (GPS)</h3>
     <p class="muted">현재 사무실: ${s.office_lat?s.office_lat.toFixed(5)+', '+s.office_lng.toFixed(5):'미설정'}</p>
     <button class="btn" onclick="setOffice()">📍 지금 내 위치를 사무실 중앙으로 등록</button>
@@ -1126,6 +1483,7 @@ async function adminSet(){
   </div>
   <div class="card"><h3>시간 기준</h3>
     <label class="fld">사무실 정시(까지)</label><input id="setWork" type="time" value="${hm5(s.work_start)}">
+    <label class="fld">팀 관리자 정시(까지)</label><input id="setMgrWork" type="time" value="${hm5(s.manager_work_start||'09:00')}">
     <label class="fld">직출 인정 미팅시작 상한</label><input id="setCut" type="time" value="${s.field_cutoff||'10:30'}">
     <label class="fld">사전신청 마감 — 전날(시)</label><input id="setDead" type="number" value="${s.report_deadline_hour||20}">
     <label class="fld">월차 월 허용횟수</label><input id="setPL" type="number" value="${s.leave_monthly_limit||1}">
@@ -1142,18 +1500,37 @@ async function adminSet(){
     <label class="fld">무단결근</label><input id="setFA" type="number" value="${s.fine_absent||50000}">
     <label class="fld">하루 연체료</label><input id="setOD" type="number" value="${s.overdue_per_day||10000}">
     <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="setODon" style="width:auto" ${s.overdue_on?'checked':''}> 연체료 적용</label>
-    <label class="fld">관리자 PIN</label><input id="setPin" value="${esc(s.admin_pin||'')}">
+    <label class="fld">관리자 비밀번호 (바꿀 때만 입력)</label><input id="setPin" inputmode="numeric" maxlength="8" placeholder="바꾸지 않으면 비워두세요">
     <button class="btn" onclick="saveSettings()">설정 저장</button>
   </div>
-  <div class="card"><h3>팀원 관리</h3><div id="memMgr"></div>
+  <div class="card"><h3>팀 관리</h3>
+    <p class="muted">팀을 만든 뒤, 아래 '팀원 관리'에서 팀원마다 팀과 역할을 지정하세요.<br><b>팀 관리자</b>: 자기 팀 관리 · <b>지점장</b>: 전체 조회 + 자기 팀 관리</p>
+    <div id="teamList"></div>
+    <label class="fld">새 팀 이름</label><input id="newTeam" placeholder="예: 1팀">
+    <button class="btn" onclick="addTeam()">팀 추가</button>
+  </div>
+  </div>
+  <div class="card"><h3>팀별 벌금 입금 계좌</h3>
+    <p class="muted">입력한 계좌는 그 팀 팀원 화면에만 표시됩니다. 비워 두면 표시되지 않습니다.</p>
+    <label class="fld">팀</label><select id="acTeam" onchange="fillAcct()"></select>
+    <label class="fld">은행</label><input id="acBank" placeholder="예: 카카오뱅크">
+    <label class="fld">계좌번호</label><input id="acNum" inputmode="numeric">
+    <label class="fld">예금주</label><input id="acHolder">
+    <button class="btn" onclick="saveAccount()">계좌 저장</button>
+  </div>
+  <div class="card"><h3>팀원 관리</h3><p class="muted">팀원은 로그인 화면의 <b>가입 신청</b>으로 들어오고, '오늘 현황'에서 승인합니다.</p><button class="btn ghost hide" id="myTeamLink" onclick="copyJoinLink(ME.team)">🔗 우리 팀 가입 링크 복사</button><div id="memMgr"></div>
     <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
     <b style="font-size:13px">+ 팀원 추가</b>
     <label class="fld">이름</label><input id="nmName">
-    <label class="fld">팀</label><input id="nmTeam" placeholder="예: 3팀">
-    <label class="fld">PIN (비우면 기본 0000 — 팀원이 첫 로그인 때 변경)</label><input id="nmPin" placeholder="0000">
+    <label class="fld">팀</label><select id="nmTeam"></select>
+    <label class="fld">휴대폰번호 (비우면 첫 로그인 때 이름으로 들어와 등록)</label><input id="nmPhone" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
+    <label class="fld">비밀번호 (비우면 기본 0000 — 팀원이 첫 로그인 때 변경)</label><input id="nmPin" placeholder="0000">
     <button class="btn green" onclick="addMember()">팀원 추가</button>
   </div>`;
-  renderMemMgr(); renderIpList(); renderHolidays();
+  if(!isAdmin()) $('setGlobal').remove();   // 팀 관리자·지점장: 팀 계좌와 팀원 관리만
+  else { renderIpList(); renderHolidays(); renderTeams(); }
+  $('myTeamLink').classList.toggle('hide', isAdmin() || !ME.team);
+  fillTeamSelect(); renderMemMgr(); renderAcctForm();
 }
 function renderHolidays(){
   const hs=(SETTINGS.holidays||[]).slice().sort();
@@ -1215,41 +1592,137 @@ async function saveGeoStrict(v){
   SETTINGS.geo_strict=v; toast(v?'위치 엄격 모드 ON (반경 밖 거부)':'위치 경고 모드 (표시만)');
 }
 async function saveSettings(){
-  const up={radius_m:+$('setRadius').value, work_start:$('setWork').value, field_cutoff:$('setCut').value,
+  const up={radius_m:+$('setRadius').value, work_start:$('setWork').value, manager_work_start:$('setMgrWork').value, field_cutoff:$('setCut').value,
     report_deadline_hour:+$('setDead').value, leave_monthly_limit:+$('setPL').value,
     fine_late:+$('setFL').value, fine_noreport:+$('setFN').value, fine_absent:+$('setFA').value,
-    overdue_per_day:+$('setOD').value, overdue_on:$('setODon').checked, admin_pin:$('setPin').value,
+    overdue_per_day:+$('setOD').value, overdue_on:$('setODon').checked,
     updated_at:new Date().toISOString()};
+  const newPin=$('setPin').value.trim();
+  if(newPin){ if(!/^[0-9]{4,8}$/.test(newPin)){ toast('관리자 비밀번호는 숫자 4~8자리입니다'); return; } up.admin_pin=newPin; }
   const {error}=await sb.from('att_settings').update(up).eq('id',1);
   if(error){ toast('저장 오류: '+error.message); return; }
-  Object.assign(SETTINGS,up); toast('설정 저장 완료');
+  delete up.admin_pin; Object.assign(SETTINGS,up); $('setPin').value=''; toast('설정 저장 완료');
+}
+function teamNames(){ return [...new Set((SETTINGS.teams||[]).concat(Object.values(MEMMAP).map(m=>m.team)).filter(Boolean))].sort(); }
+function teamOptions(cur){ return '<option value="">(팀 없음)</option>'+teamNames().map(t=>`<option value="${esc(t)}" ${t===cur?'selected':''}>${esc(t)}</option>`).join(''); }
+async function fillTeamSelect(){
+  await loadMemberMap();
+  if(!$('nmTeam')) return;
+  $('nmTeam').innerHTML = isAdmin() ? teamOptions('') : `<option value="${esc(ME.team||'')}">${esc(ME.team||'')}</option>`;
 }
 async function renderMemMgr(){
-  const {data:ms}=await sb.from('att_members').select('*').order('team').order('name');
-  $('memMgr').innerHTML=(ms||[]).map(m=>`<div class="row"><div><b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'')} · PIN ${esc(m.pin)}</span>${m.active?'':' <span class="badge b-gray">비활성</span>'}${m.device_id?' <span class="badge b-blue">기기등록</span>':' <span class="badge b-gray">기기미등록</span>'}</div>
-    <div><button class="btn ghost mini" onclick="resetDevice(${m.id},'${esc(m.name)}')">기기초기화</button> <button class="btn ghost mini" onclick="toggleMember(${m.id},${!m.active})">${m.active?'비활성':'활성'}</button> <button class="btn red mini" onclick="delMember(${m.id},'${esc(m.name)}')">삭제</button></div></div>`).join('')||'<p class="muted">팀원이 없습니다.</p>';
+  const ms=(await loadMemberMap()).filter(m=>isAdmin() || m.team===ME.team);
+  const {data:phs}=await sb.rpc('att_phones');
+  const PH={}; (phs||[]).forEach(x=>PH[x.id]=x.phone);
+  if(!$('memMgr')) return;
+  $('memMgr').innerHTML=ms.map(m=>{
+    const role=m.role||'member', can=canManage(m);
+    let info=`<b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'팀 없음')}</span>${role!=='member'?' <span class="badge b-violet">'+ROLE_NAME[role]+'</span>':''}${m.active?'':' <span class="badge b-gray">비활성</span>'}${m.device_id?' <span class="badge b-blue">기기등록</span>':' <span class="badge b-gray">기기미등록</span>'}${m.pin_set?'':' <span class="badge b-amber">비밀번호 0000</span>'}${isOff(m)?' <span class="badge b-gray">근태 제외</span>':''}<div class="muted">${PH[m.id]?'📱 '+fmtPhone(PH[m.id]):'📱 번호 미등록'}</div>`;
+    if(isAdmin()) info+=`<div style="display:flex;gap:6px;margin-top:8px"><select style="flex:1;min-width:0" id="mt${m.id}" onchange="setMemberTeam(${m.id},this.value)">${teamOptions(m.team)}</select><select style="flex:1;min-width:0" id="mr${m.id}" onchange="setMemberRole(${m.id},this.value)">${Object.keys(ROLE_NAME).map(k=>`<option value="${k}" ${k===role?'selected':''}>${ROLE_NAME[k]}</option>`).join('')}</select></div>`;
+    if(isAdmin() && role!=='branch') info+=`<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px"><input type="checkbox" style="width:auto" ${m.att_skip?'checked':''} onchange="setSkip(${m.id},this.checked)"> 출근체크 제외</label>`;
+    const btns = !can ? '' : `<button class="btn ghost mini" onclick="resetDevice(${m.id},'${esc(m.name)}')">기기초기화</button> <button class="btn ghost mini" onclick="resetPin(${m.id},'${esc(m.name)}')">비밀번호초기화</button> <button class="btn ghost mini" onclick="editPhone(${m.id})">번호수정</button> `+
+      (String(m.id)===String(ME.id)?'':`<button class="btn ghost mini" onclick="toggleMember(${m.id},${!m.active})">${m.active?'비활성':'활성'}</button>`)+
+      (isAdmin()?` <button class="btn red mini" onclick="delMember(${m.id},'${esc(m.name)}')">삭제</button>`:'');
+    return `<div class="row" style="display:block">${info}${btns?'<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px">'+btns+'</div>':''}</div>`;
+  }).join('')||'<p class="muted">팀원이 없습니다.</p>';
+}
+async function setSkip(id,on){
+  const {error}=await sb.from('att_members').update({att_skip:on}).eq('id',id);
+  if(error){ toast('저장 오류: '+error.message); return; }
+  await renderMemMgr(); toast(on?'근태 명단에서 제외했습니다':'근태 명단에 포함했습니다');
+}
+async function editPhone(id){
+  const m=MEMMAP[id]; if(!m) return;
+  const v=(prompt(m.name+' 님의 새 휴대폰번호','')||'').trim(); if(!v) return;
+  const {data,error}=await sb.rpc('att_set_phone',{p_id:id,p_phone:v});
+  if(error){ toast('저장 오류: '+error.message); return; }
+  if(data.error){ toast(data.error==='dup'?'다른 사람이 등록한 번호입니다':'휴대폰번호를 확인하세요'); return; }
+  await renderMemMgr(); toast('번호를 저장했습니다');
+}
+async function copyJoinLink(team){
+  const url=location.origin+location.pathname+'?team='+encodeURIComponent(team);
+  try{ await navigator.clipboard.writeText(url); toast(team+' 가입 링크를 복사했습니다'); }
+  catch(e){ window.prompt('아래 주소를 길게 눌러 복사하세요', url); }
+}
+async function setMemberTeam(id,team){
+  const {error}=await sb.from('att_members').update({team}).eq('id',id);
+  if(error){ toast('저장 오류: '+error.message); return; }
+  await renderMemMgr(); renderTeams(); renderAcctForm(); toast('팀 변경 완료');
+}
+async function setMemberRole(id,role){
+  const m=MEMMAP[id]; if(!m) return;
+  if(role!=='member' && !m.team){ toast('팀을 먼저 지정하세요'); renderMemMgr(); return; }
+  if(!confirm(m.name+' 님을 ['+ROLE_NAME[role]+'](으)로 지정할까요?')){ renderMemMgr(); return; }
+  const {error}=await sb.from('att_members').update({role}).eq('id',id);
+  if(error){ toast('저장 오류: '+error.message); return; }
+  await renderMemMgr(); toast(m.name+' → '+ROLE_NAME[role]);
+}
+async function resetPin(id,name){
+  if(!confirm(name+' 의 비밀번호를 0000으로 초기화할까요? (다음 로그인 때 새 비밀번호를 만듭니다)')) return;
+  const {error}=await sb.rpc('att_reset_pin',{p_id:id});
+  if(error){ toast('처리 오류: '+error.message); return; }
+  await renderMemMgr(); toast(name+' 비밀번호 초기화됨 (0000)');
+}
+async function renderTeams(){
+  await loadMemberMap();
+  if(!$('teamList')) return;
+  $('teamList').innerHTML=teamNames().map((t,i)=>{
+    const n=Object.values(MEMMAP).filter(m=>m.team===t).length;
+    const lead=Object.values(MEMMAP).filter(m=>m.team===t && (m.role||'member')!=='member').map(m=>m.name+'('+ROLE_NAME[m.role]+')').join(', ');
+    return `<div class="row"><div><b>${esc(t)}</b> <span class="muted">${n}명${lead?' · '+esc(lead):''}</span></div><div><button class="btn ghost mini" onclick="copyJoinLink(teamNames()[${i}])">가입 링크</button> <button class="btn ghost mini" onclick="renameTeam(${i})">이름 변경</button> ${n?'':`<button class="btn red mini" onclick="removeTeam(${i})">삭제</button>`}</div></div>`;
+  }).join('')||'<p class="muted">등록된 팀이 없습니다.</p>';
+}
+async function saveTeams(list){
+  const {error}=await sb.from('att_settings').update({teams:list}).eq('id',1);
+  if(error){ toast('저장 오류: '+error.message); return false; }
+  SETTINGS.teams=list; return true;
+}
+async function reloadTeamViews(){ await renderTeams(); await fillTeamSelect(); await renderMemMgr(); renderAcctForm(); }
+async function addTeam(){
+  const t=$('newTeam').value.trim();
+  if(!t){ toast('팀 이름을 입력하세요'); return; }
+  if(teamNames().includes(t)){ toast('이미 있는 팀입니다'); return; }
+  if(!await saveTeams(teamNames().concat(t))) return;
+  $('newTeam').value=''; await reloadTeamViews(); toast(t+' 추가됨');
+}
+async function renameTeam(i){
+  const old=teamNames()[i], t=(prompt('새 팀 이름', old)||'').trim();
+  if(!t || t===old) return;
+  if(!(SETTINGS.teams||[]).includes(old) && !await saveTeams(teamNames())) return;
+  const {error}=await sb.rpc('att_rename_team',{p_old:old,p_new:t});
+  if(error){ toast('변경 오류: '+error.message); return; }
+  const {data}=await sb.rpc('att_public_settings'); if(data) SETTINGS.teams=data.teams;
+  await reloadTeamViews(); toast(old+' → '+t);
+}
+async function removeTeam(i){
+  const old=teamNames()[i];
+  if(!confirm(old+' 팀을 목록에서 지울까요?')) return;
+  if(!await saveTeams(teamNames().filter(t=>t!==old))) return;
+  await reloadTeamViews();
 }
 async function resetDevice(id,name){
   if(!confirm(name+' 기기 등록을 초기화할까요? (다음 로그인하는 폰으로 다시 등록됩니다)')) return;
   await sb.from('att_members').update({device_id:null}).eq('id',id);
-  await refreshMembers(); renderMemMgr(); toast(name+' 기기 초기화됨');
+  renderMemMgr(); toast(name+' 기기 초기화됨');
 }
 async function addMember(){
   const name=$('nmName').value.trim(), team=$('nmTeam').value.trim();
   const pin=$('nmPin').value.trim()||'0000';   // v1.7 비우면 기본 0000
   if(!name){ toast('이름을 입력하세요'); return; }
-  const {error}=await sb.from('att_members').insert({name,team,pin,pin_set:false});
+  if(!isAdmin() && !ME.team){ toast('팀이 지정되지 않았습니다'); return; }
+  const phone=$('nmPhone').value.replace(/[^0-9]/g,'');
+  if($('nmPhone').value.trim() && !isPhone(phone)){ toast('휴대폰번호를 확인하세요'); return; }
+  const {error}=await sb.from('att_members').insert({name,team,pin,pin_set:false,phone:phone||null});
   if(error){ toast('추가 오류: '+error.message); return; }
-  toast('팀원 추가됨 (PIN '+pin+')'); await refreshMembers(); renderMemMgr(); $('nmName').value='';$('nmTeam').value='';$('nmPin').value='';
+  toast('팀원 추가됨 (비밀번호 '+pin+')'); $('nmPhone').value=''; renderMemMgr(); $('nmName').value='';$('nmPin').value='';
 }
-async function toggleMember(id,active){ await sb.from('att_members').update({active}).eq('id',id); await refreshMembers(); renderMemMgr(); }
+async function toggleMember(id,active){ await sb.from('att_members').update({active}).eq('id',id); renderMemMgr(); }
 async function delMember(id,name){
   if(!confirm(name+' 님을 완전히 삭제할까요?\n\n⚠ 이 팀원의 출근기록·벌금 내역도 함께 삭제되며, 되돌릴 수 없습니다.')) return;
   const {error}=await sb.from('att_members').delete().eq('id',id);
   if(error){ toast('삭제 오류: '+error.message); return; }
-  await refreshMembers(); renderMemMgr(); toast(name+' 완전 삭제됨');
+  renderMemMgr(); toast(name+' 완전 삭제됨');
 }
-async function refreshMembers(){ const {data:ms}=await sb.from('att_members').select('*').eq('active',true).order('name'); MEMBERS=ms||[]; }
 
 // v1.20 카카오톡 안에서 열리면 기본 브라우저(아이폰 Safari)로 넘김
 if(/KAKAOTALK/i.test(navigator.userAgent||'')){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href); }
