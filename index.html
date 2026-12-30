@@ -154,6 +154,7 @@
         <div class="bigbtn photo" onclick="togglePhotoForm()">📷 오류시 사진촬영<small>(타임마크 앱 활용 업로드)</small></div>
         <div class="bigbtn req" onclick="toggleReqForm()">📝 사전신청 작성<small>직출·개인일정 체크<br>전일 PM8시까지 사전작성</small></div>
       </div>
+      <div style="margin-top:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;padding:12px 14px;font-size:13px;color:#9a3412;font-weight:700;line-height:1.55">⚠️ 직출·개인일정은 <u>반드시 전일 밤 8시(PM 8:00)까지</u> 사전신청하세요.<br><span style="font-weight:500">미신청 직출은 페널티 대상입니다.</span></div>
       <div id="photoForm" class="hide" style="margin-top:12px">
         <label class="fld">타임마크 사진 첨부</label>
         <input id="photoFileMain" type="file" accept="image/*" capture="environment">
@@ -169,8 +170,10 @@
           <option value="personal">개인일정 (월 2회)</option>
         </select>
         <div id="reqMeetingBox">
-          <label class="fld">미팅 시작시간</label>
+          <label class="fld">미팅 시작시간 (필수)</label>
           <input id="reqMeetTime" type="time" value="10:00">
+          <label class="fld">미팅 지역 (필수)</label>
+          <input id="reqRegion" type="text" placeholder="예: 서울 강남구 / 수원 영통구">
           <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px">
             <input type="checkbox" id="reqRegional" style="width:auto"> 지방권(수도권 외)
           </label>
@@ -225,7 +228,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.16';
+const VER = 'v1.17';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -451,7 +454,7 @@ async function renderBoard(){
   (fines||[]).forEach(f=>{ const c=fineCalc(f); if(c.days>0){ od[f.name]=Math.max(od[f.name]||0,c.days); } });
   let items=[];
   (recs||[]).forEach(r=>{ items.push({name:r.name, lbl:(r.status==='late'?'지각':r.status==='absent'?'결근':'직출(무보고)')}); });
-  noshows.forEach(n=>{ items.push({name:n.name, lbl:(n.kind==='absent'?'무단결근':'지각')+'(미체크)'}); });
+  noshows.forEach(n=>{ items.push({name:n.name, lbl:(n.kind==='absent'?'무단결근':'지각')}); });
   let html='';
   if(items.length){
     html+='<div><b style="font-size:13px">오늘 지각/결근</b><div style="margin-top:4px">'+items.map(it=>
@@ -655,11 +658,11 @@ function showRules(){
   $('rulesBody').innerHTML =
     '<p class="rules-li">🏢 <b>기본 출근</b> — 매일 <b>'+ws+'</b>까지 사무실 출근체크 (월~금)</p>'+
     '<p class="rules-li">🌴 <b>주말·공휴일</b> — 체크 안 해도 됩니다 (무단결근 처리 없음)</p>'+
-    '<p class="rules-li">🚗 <b>직출(현장)</b> — 미팅 시작이 <b>'+fc+' 이전</b>일 때만 인정. 지방권(수도권 외)은 예외. 현장에서 직접 체크하면 지각·결근으로 보지 않습니다.</p>'+
+    '<p class="rules-li">🚗 <b>직출(현장)</b> — 서울·경기권은 미팅 시작이 <b>'+fc+' 이후</b>면 <b>사무실 출근 후 이동</b>(직출 불인정). <b>'+fc+' 이전(이른 미팅)</b>만 직출 인정. 지방권(수도권 외)은 예외. 현장에서 직접 체크하면 지각·결근으로 보지 않습니다.</p>'+
     '<p class="rules-li">📝 <b>사전신청</b> — 직출·개인일정은 <b>전일 PM 8:00</b>까지 작성. 개인일정은 사유 없이 월 <b>'+pl+'회</b>까지.</p>'+
     '<p class="rules-li">⏰ <b>지각·결근</b> — '+ws+' 이후 미체크 → <b>지각</b> / 오후 <b>1:00</b> 이후 미체크 → <b>무단결근</b></p>'+
     '<p class="rules-li">💰 <b>페널티</b> — 지각·무보고 '+fl+' · 무단결근 '+fa+' · 당일 미입금 시 연체료 하루 '+od+' (면제·예외는 SM 권한)</p>'+
-    '<p class="rules-li">📷 <b>위치 오류 시</b> — 타임마크 사진으로 체크(오류 시 <b>'+addMinutes(ws,5)+'</b>까지 정상 인정)</p>';
+    '<p class="rules-li">📷 <b>위치 오류 시</b> — 타임마크 사진으로 체크하세요.</p>';
   $('rulesModal').classList.remove('hide');
 }
 function onReqTypeChange(){
@@ -672,6 +675,12 @@ async function submitRequest(){
   if(!reqDate){ toast('날짜를 선택하세요'); return; }
   const meetTime = type==='field_meeting' ? $('reqMeetTime').value : null;
   const regional = type==='field_meeting' ? $('reqRegional').checked : false;
+  const region = type==='field_meeting' ? $('reqRegion').value.trim() : '';
+  // v1.17 현장미팅: 시간·지역 모두 입력해야 제출 가능
+  if(type==='field_meeting'){
+    if(!meetTime){ toast('미팅 시작시간을 입력하세요'); return; }
+    if(!region){ toast('미팅 지역을 입력하세요'); return; }
+  }
   // 개인일정 월 2회 체크
   if(type==='personal'){
     const ym=reqDate.slice(0,7);
@@ -681,7 +690,7 @@ async function submitRequest(){
   }
   const flag=reqAutoFlag(type,reqDate,meetTime,regional);
   const {error}=await sb.from('att_requests').insert({member_id:ME.id,name:ME.name,req_date:reqDate,type,
-    meeting_time:meetTime, is_regional:regional, auto_flag:flag});
+    meeting_time:meetTime, is_regional:regional, region:region||null, auto_flag:flag});
   if(error){ toast('신청 오류: '+error.message); return; }
   let msg='신청 완료';
   if(flag==='late_report') msg='신청됨 — 단, 전날 20시 기한을 넘겼습니다(관리자 확인)';
@@ -701,7 +710,7 @@ async function renderMyRequests(){
     const stB = r.status==='approved'?'<span class="badge b-green">승인</span>':r.status==='rejected'?'<span class="badge b-red">반려</span>':'<span class="badge b-gray">대기</span>';
     let warn=''; if(r.auto_flag==='late_report')warn='<div class="flaglist">⚠ 전날 20시 기한 초과</div>';
     if(r.auto_flag==='after_cutoff')warn='<div class="flaglist">⚠ 미팅 '+(SETTINGS.field_cutoff||'10:30')+' 이후</div>';
-    return `<div class="row"><div><b>${r.req_date}</b> <span class="badge b-violet">${ty}</span>${r.is_regional?' <span class="badge b-blue">지방</span>':''}${r.meeting_time?' <span class="muted">'+r.meeting_time+'</span>':''}${warn}</div>${stB}</div>`;
+    return `<div class="row"><div><b>${r.req_date}</b> <span class="badge b-violet">${ty}</span>${r.is_regional?' <span class="badge b-blue">지방</span>':''}${r.meeting_time?' <span class="muted">'+r.meeting_time+'</span>':''}${r.region?' <span class="muted">· 📍'+esc(r.region)+'</span>':''}${warn}</div>${stB}</div>`;
   }).join('') : '<p class="muted">이번 달 신청 내역이 없습니다.</p>';
 }
 
@@ -809,7 +818,7 @@ async function adminReq(){
     if(r.auto_flag==='late_report')warn='<div class="flaglist">⚠ 전날 20시 기한 초과</div>';
     if(r.auto_flag==='after_cutoff')warn='<div class="flaglist">⚠ 미팅 '+(SETTINGS.field_cutoff||'10:30')+' 이후(사무실 출근 후 이동 대상)</div>';
     let btns = r.status==='pending' ? `<button class="btn green mini" onclick="decideReq(${r.id},'approved')">승인</button> <button class="btn red mini" onclick="decideReq(${r.id},'rejected')">반려</button>` : `<button class="btn ghost mini" onclick="decideReq(${r.id},'pending')">↺</button>`;
-    html+=`<div class="row"><div><b>${esc(r.name)}</b> · ${r.req_date} <span class="badge b-violet">${ty}</span>${r.is_regional?' <span class="badge b-blue">지방</span>':''}${r.meeting_time?' <span class="muted">'+r.meeting_time+'</span>':''}${warn}<div style="margin-top:4px">${stB}</div></div><div style="text-align:right;min-width:92px">${btns}</div></div>`;
+    html+=`<div class="row"><div><b>${esc(r.name)}</b> · ${r.req_date} <span class="badge b-violet">${ty}</span>${r.is_regional?' <span class="badge b-blue">지방</span>':''}${r.meeting_time?' <span class="muted">'+r.meeting_time+'</span>':''}${r.region?' <span class="muted">· 📍'+esc(r.region)+'</span>':''}${warn}<div style="margin-top:4px">${stB}</div></div><div style="text-align:right;min-width:92px">${btns}</div></div>`;
   });
   if(!reqs||!reqs.length) html+='<p class="muted">신청 내역이 없습니다.</p>';
   html+='</div>';
