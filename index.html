@@ -117,6 +117,10 @@
   .holi-chip{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding-left:8px;font-size:12.5px;font-weight:700;white-space:nowrap}
   .holi-chip button{border:0;background:none;color:#e11d48;font-size:14px;font-weight:900;padding:8px 8px;cursor:pointer}
   @media(max-width:349px){.holi-chip{font-size:11px;padding-left:4px}.holi-chip button{font-size:12px;padding:8px 4px}}
+  /* v2.3 팀 아코디언 */
+  .fold{border:1px solid var(--line);border-radius:14px;margin-top:8px;overflow:hidden}
+  .fold-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;border:0;background:#f8fafc;color:var(--ink);font-size:14.5px;cursor:pointer;scroll-margin-top:72px}
+  .fold-body{padding:0 12px}
 </style>
 </head>
 <body>
@@ -128,7 +132,7 @@
     <div class="card">
       <h3>로그인</h3>
       <label class="fld" id="loginIdLabel">휴대폰번호</label>
-      <input id="loginId" type="text" inputmode="tel" autocomplete="username" maxlength="20" placeholder="010-0000-0000">
+      <input id="loginId" data-phone type="text" inputmode="tel" autocomplete="username" maxlength="20" placeholder="010-0000-0000">
       <label class="fld">비밀번호</label>
       <input id="loginPin" type="password" inputmode="numeric" maxlength="6" placeholder="····">
       <div style="margin-top:10px;padding:11px 13px;background:#eef2ff;border:1px solid #e0e7ff;border-radius:12px;font-size:12.5px;color:#4338ca;line-height:1.5">
@@ -146,7 +150,7 @@
       <label class="fld">팀</label>
       <select id="suTeam"></select>
       <label class="fld">휴대폰번호</label>
-      <input id="suPhone" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
+      <input id="suPhone" data-phone type="text" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
       <label class="fld">비밀번호 (숫자 4~6자리)</label>
       <input id="suPin1" type="password" inputmode="numeric" maxlength="6" placeholder="····">
       <label class="fld">비밀번호 확인</label>
@@ -286,7 +290,7 @@
       <h3>📱 휴대폰번호 등록 (최초 1회)</h3>
       <p class="muted">다음부터는 이 번호로 로그인합니다.</p>
       <label class="fld">휴대폰번호</label>
-      <input id="phNum" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
+      <input id="phNum" data-phone type="text" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
       <div style="margin-top:12px;padding:11px 13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:12px;color:#475569;line-height:1.6">
         <b>개인정보 수집·이용 안내</b><br>항목: 이름·팀·휴대폰번호, 출근체크 때의 위치·사진<br>목적: 본인 확인·근태 관리<br>보관: 팀원 삭제 때 함께 삭제 (첨부 사진은 영업일 5일 뒤 삭제)<br>동의하지 않을 수 있으며, 그 경우 이용할 수 없습니다.
         <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#0f172a;font-weight:700"><input type="checkbox" id="phAgree" style="width:auto"> 동의합니다 (필수)</label>
@@ -297,6 +301,14 @@
   </section>
 </div>
 <div class="toast" id="toast"></div>
+<div id="phoneModal" class="modal hide" onclick="if(event.target===this)closePhoneModal()">
+  <div class="modal-box">
+    <h3 id="phEditTitle" style="margin:0 0 14px;font-size:16px;color:var(--ink)"></h3>
+    <input id="edPhone" data-phone type="text" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
+    <button class="btn green" onclick="savePhoneEdit()">저장</button>
+    <button class="btn ghost" onclick="closePhoneModal()">취소</button>
+  </div>
+</div>
 <div id="rulesModal" class="modal hide" onclick="if(event.target===this)closeRules()">
   <div class="modal-box">
     <h3 id="rulesTitle" style="margin:0 0 14px;font-size:16px;color:var(--ink)">📋 출근체크 기준</h3>
@@ -307,7 +319,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v2.2';
+const VER = 'v2.3';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 // v2.0 로그인하면 받는 열쇠를 요청마다 함께 보냄 → 서버가 누구인지 확인하고 권한만큼만 보여줌
@@ -512,6 +524,28 @@ async function submitSignup(){
     member:'이미 가입된 번호입니다. 로그인하거나 팀 관리자에게 문의하세요',waiting:'이미 신청한 번호입니다. 팀 관리자 승인을 기다려 주세요',full:'대기 중인 신청이 너무 많습니다. 관리자에게 문의하세요'}[data.error]||'신청할 수 없습니다'); return; }
   closeSignup(); alert('가입 신청을 보냈습니다.\n팀 관리자가 승인하면 휴대폰번호와 비밀번호로 로그인하세요.');
 }
+// v2.3 휴대폰번호 입력칸(data-phone)은 모두 자동으로 하이픈
+function fmtPhoneTyping(v){
+  const d=String(v).replace(/[^0-9]/g,'').slice(0,11);
+  if(d.length<4) return d;
+  const mid=(d.startsWith('010') || d.length===11) ? 4 : 3;
+  if(d.length<=3+mid) return d.slice(0,3)+'-'+d.slice(3);
+  return d.slice(0,3)+'-'+d.slice(3,3+mid)+'-'+d.slice(3+mid);
+}
+// Delete 키가 하이픈 앞에서 멈추지 않게 한 칸 건너뜀
+document.addEventListener('keydown',e=>{
+  const el=e.target; if(e.key!=='Delete' || !el || !el.dataset || el.dataset.phone===undefined) return;
+  const i=el.selectionStart; if(i===el.selectionEnd && el.value[i]==='-') el.setSelectionRange(i+1,i+1);
+});
+document.addEventListener('input',e=>{
+  const el=e.target; if(!el || !el.dataset || el.dataset.phone===undefined) return;
+  if(!/^\s*0/.test(el.value)) return;   // 0으로 시작하는 번호만 정리
+  const before=el.value.slice(0,el.selectionStart||0).replace(/[^0-9]/g,'').length;
+  const out=fmtPhoneTyping(el.value); if(out===el.value) return;
+  el.value=out;
+  let pos=0, n=0; while(pos<out.length && n<before){ if(/[0-9]/.test(out[pos])) n++; pos++; }
+  el.setSelectionRange(pos,pos);       // 중간을 고쳐도 커서가 제자리에
+});
 function isPhone(v){ return /^01[0-9]{8,9}$/.test(String(v).replace(/[^0-9]/g,'')); }
 function fmtPhone(v){ const d=String(v||'').replace(/[^0-9]/g,''); return d.length===11?d.slice(0,3)+'-'+d.slice(3,7)+'-'+d.slice(7):d.length===10?d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6):d; }
 function showPhone(){ show('scr-phone'); $('topTitle').textContent='번호 등록'; }
@@ -1136,7 +1170,7 @@ function openAdmin(){
   show('scr-admin');
   $('topTitle').textContent = isAdmin() ? '시스템 관리자' : (ME.role==='branch' ? '지점장' : (ME.team||'')+' 팀 관리자');
   $('aBackBtn').classList.toggle('hide', isAdmin());   // 팀 관리자·지점장은 내 출근 화면으로 돌아갈 수 있음
-  statTeam=''; adminTab('today');
+  statTeam=''; openTeams=null; adminTab('today');
 }
 function adminTab(t){ curTab=t; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
   if(t==='today') adminToday(); else if(t==='req') adminReq(); else if(t==='fine') adminFine(); else if(t==='stat') adminStat(); else adminSet(); }
@@ -1520,7 +1554,7 @@ async function adminSet(){
     <b style="font-size:13px">+ 팀원 추가</b>
     <label class="fld">이름</label><input id="nmName">
     <label class="fld">팀</label><select id="nmTeam"></select>
-    <label class="fld">휴대폰번호 (필수 — 로그인에 사용)</label><input id="nmPhone" type="text" inputmode="tel" maxlength="13" placeholder="010-0000-0000">
+    <label class="fld">휴대폰번호 (필수 — 로그인에 사용)</label><input id="nmPhone" data-phone type="text" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
     <label class="fld">비밀번호 (비우면 기본 0000 — 팀원이 첫 로그인 때 변경)</label><input id="nmPin" placeholder="0000">
     <button class="btn green" onclick="addMember()">팀원 추가</button>
   </div>
@@ -1619,12 +1653,16 @@ async function fillTeamSelect(){
   if(!$('nmTeam')) return;
   $('nmTeam').innerHTML = isAdmin() ? teamOptions('') : `<option value="${esc(ME.team||'')}">${esc(ME.team||'')}</option>`;
 }
+let openTeams=null, foldNames=[], memList=[], PH={};   // v2.3 펼쳐 둔 팀 / 팀 순서 / 목록
 async function renderMemMgr(){
-  const ms=(await loadMemberMap()).filter(m=>isAdmin() || m.team===ME.team);
+  memList=(await loadMemberMap()).filter(m=>seesAll() || m.team===ME.team);
   const {data:phs}=await sb.rpc('att_phones');
-  const PH={}; (phs||[]).forEach(x=>PH[x.id]=x.phone);
+  PH={}; (phs||[]).forEach(x=>PH[x.id]=x.phone);
+  paintMemMgr();
+}
+function paintMemMgr(){
   if(!$('memMgr')) return;
-  $('memMgr').innerHTML=ms.map(m=>{
+  const card=m=>{
     const role=m.role||'member', can=canManage(m);
     let info=`<b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'팀 없음')}</span>${role!=='member'?' <span class="badge b-violet">'+ROLE_NAME[role]+'</span>':''}${m.active?'':' <span class="badge b-gray">비활성</span>'}${m.device_id?' <span class="badge b-blue">기기등록</span>':' <span class="badge b-gray">기기미등록</span>'}${m.pin_set?'':' <span class="badge b-amber">비밀번호 0000</span>'}${isOff(m)?' <span class="badge b-gray">근태 제외</span>':''}<div class="muted">${PH[m.id]?'📱 '+fmtPhone(PH[m.id]):'📱 번호 미등록'}</div>`;
     if(isAdmin()) info+=`<div style="display:flex;gap:6px;margin-top:8px"><select style="flex:1;min-width:0" id="mt${m.id}" onchange="setMemberTeam(${m.id},this.value)">${teamOptions(m.team)}</select><select style="flex:1;min-width:0" id="mr${m.id}" onchange="setMemberRole(${m.id},this.value)">${Object.keys(ROLE_NAME).map(k=>`<option value="${k}" ${k===role?'selected':''}>${ROLE_NAME[k]}</option>`).join('')}</select></div>`;
@@ -1633,20 +1671,53 @@ async function renderMemMgr(){
       (String(m.id)===String(ME.id)?'':`<button class="btn ghost mini" onclick="toggleMember(${m.id},${!m.active})">${m.active?'비활성':'활성'}</button>`)+
       (isAdmin()?` <button class="btn red mini" onclick="delMember(${m.id},'${esc(m.name)}')">삭제</button>`:'');
     return `<div class="row" style="display:block">${info}${btns?'<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px">'+btns+'</div>':''}</div>`;
-  }).join('')||'<p class="muted">팀원이 없습니다.</p>';
+  };
+  const none='<p class="muted">팀원이 없습니다.</p>';
+  if(!seesAll()){ $('memMgr').innerHTML=memList.map(card).join('')||none; return; }   // 팀 관리자: 자기 팀 목록 그대로
+  if(!openTeams) openTeams=new Set(isAdmin()?[]:[ME.team||'']);                       // 지점장: 본인 팀만 열림
+  foldNames=teamNames(); if(memList.some(m=>!m.team)) foldNames.push('');
+  if(!foldNames.length){ $('memMgr').innerHTML=none; return; }
+  const allOpen=foldNames.every(t=>openTeams.has(t));
+  $('memMgr').innerHTML=`<div style="text-align:right;margin-top:8px"><button class="btn ghost mini" id="foldAll" onclick="toggleAllTeams()">${allOpen?'전체 닫기':'전체 열기'}</button></div>`+
+    foldNames.map((t,i)=>{
+      const list=memList.filter(m=>(m.team||'')===t), open=openTeams.has(t);
+      return `<div class="fold"><button type="button" class="fold-head" id="fold${i}" aria-expanded="${open}" onclick="toggleTeam(${i})"><span>${open?'▼':'▶'} <b>${esc(t||'팀 없음')}</b></span><span class="muted">${list.length}명</span></button>`+
+        (open?'<div class="fold-body">'+(list.map(card).join('')||none)+'</div>':'')+'</div>';
+    }).join('');
+}
+function toggleTeam(i){
+  const t=foldNames[i], opening=!openTeams.has(t);
+  if(opening) openTeams.add(t); else openTeams.delete(t);
+  paintMemMgr();
+  const head=$('fold'+i);   // 화면 아래쪽에서 열면 위로 올려 보여줌
+  if(opening && head && head.getBoundingClientRect().top>window.innerHeight*0.5) head.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function toggleAllTeams(){
+  openTeams=new Set(foldNames.every(t=>openTeams.has(t)) ? [] : foldNames);
+  paintMemMgr();
 }
 async function setSkip(id,on){
   const {error}=await sb.from('att_members').update({att_skip:on}).eq('id',id);
   if(error){ toast('저장 오류: '+error.message); return; }
   await renderMemMgr(); toast(on?'근태 명단에서 제외했습니다':'근태 명단에 포함했습니다');
 }
-async function editPhone(id){
+let editPhoneId=null;
+function editPhone(id){
   const m=MEMMAP[id]; if(!m) return;
-  const v=(prompt(m.name+' 님의 새 휴대폰번호','')||'').trim(); if(!v) return;
+  editPhoneId=id;
+  $('phEditTitle').textContent=m.name+' 님의 새 휴대폰번호';
+  $('edPhone').value='';
+  $('phoneModal').classList.remove('hide');
+  $('edPhone').focus();
+}
+function closePhoneModal(){ $('phoneModal').classList.add('hide'); editPhoneId=null; }
+async function savePhoneEdit(){
+  const id=editPhoneId, v=$('edPhone').value.trim(); if(id===null) return;
+  if(!isPhone(v)){ toast('휴대폰번호를 확인하세요'); return; }
   const {data,error}=await sb.rpc('att_set_phone',{p_id:id,p_phone:v});
   if(error){ toast('저장 오류: '+error.message); return; }
   if(data.error){ toast(data.error==='dup'?'다른 사람이 등록한 번호입니다':'휴대폰번호를 확인하세요'); return; }
-  await renderMemMgr(); toast('번호를 저장했습니다');
+  closePhoneModal(); await renderMemMgr(); toast('번호를 저장했습니다');
 }
 async function copyJoinLink(team){
   const url=location.origin+location.pathname+'?team='+encodeURIComponent(team);
@@ -1656,6 +1727,7 @@ async function copyJoinLink(team){
 async function setMemberTeam(id,team){
   const {error}=await sb.from('att_members').update({team}).eq('id',id);
   if(error){ toast('저장 오류: '+error.message); return; }
+  if(openTeams) openTeams.add(team);   // 옮긴 팀을 열어 둠
   await renderMemMgr(); renderTeams(); renderAcctForm(); toast('팀 변경 완료');
 }
 async function setMemberRole(id,role){
@@ -1723,7 +1795,7 @@ async function addMember(){
   if(!isPhone(phone)){ toast('휴대폰번호를 입력하세요 (로그인에 필요합니다)'); return; }
   const {error}=await sb.from('att_members').insert({name,team,pin,pin_set:false,phone});
   if(error){ toast('추가 오류: '+error.message); return; }
-  toast('팀원 추가됨 (비밀번호 '+pin+')'); $('nmPhone').value=''; renderMemMgr(); $('nmName').value='';$('nmPin').value='';
+  toast('팀원 추가됨 (비밀번호 '+pin+')'); $('nmPhone').value=''; if(openTeams) openTeams.add(team||''); renderMemMgr(); $('nmName').value='';$('nmPin').value='';
 }
 async function toggleMember(id,active){ await sb.from('att_members').update({active}).eq('id',id); renderMemMgr(); }
 async function delMember(id,name){
