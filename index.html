@@ -189,7 +189,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v1.12';
+const VER = 'v1.13';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -361,11 +361,14 @@ async function renderToday(){
   const area=$('mStatusArea'), btns=$('mButtons');
   if(rec){
     btns.classList.add('hide'); $('mCheckForm').innerHTML='';
+    // v1.13 실제 벌금 존재 여부 확인 — 첫 체크인(벌금 면제)인데 페널티 문구가 뜨지 않도록
+    const {data:myFines}= await sb.from('att_fines').select('type').eq('member_id',ME.id).eq('fine_date',todayKST());
+    const hasFine=(t)=> (myFines||[]).some(f=>f.type===t);
     let cls='ok', txt='';
     if(rec.status==='ontime'){ txt = rec.check_time ? ('정시 출근 ✅ '+kstHM(rec.check_time)) : '정상 출근 ✅ (관리자 확인)'; }
-    else if(rec.status==='late'){ cls='late'; txt='지각 ⚠️ '+kstHM(rec.check_time)+' (페널티 '+won(SETTINGS.fine_late)+')'; }
+    else if(rec.status==='late'){ cls='late'; txt='지각 ⚠️ '+kstHM(rec.check_time)+(hasFine('late')?(' (페널티 '+won(SETTINGS.fine_late)+')'):' (첫 체크인 — 벌금 면제)'); }
     else if(rec.status==='field_ok'){ txt='직출 체크인 완료 ✅ '+kstHM(rec.check_time); }
-    else if(rec.status==='field_noreport'){ cls='bad'; txt='직출(사전보고 없음) ⚠️ 페널티 '+won(SETTINGS.fine_noreport); }
+    else if(rec.status==='field_noreport'){ cls='bad'; txt='직출(사전보고 없음) ⚠️ '+(hasFine('field_noreport')?('페널티 '+won(SETTINGS.fine_noreport)):'첫 체크인 — 벌금 면제'); }
     else if(rec.status==='holiday'){ txt='휴일 🌴 (오늘은 쉬는 날)'; }
     else { txt='체크인 완료'; }
     let loc = (rec.lat&&rec.lng)?` · <a class="maplink" href="${mapLink(rec.lat,rec.lng)}" target="_blank">📍지도</a>`:'';
@@ -501,16 +504,15 @@ async function saveCheckin(mode, gps, memo, photo){
              check_ip:checkIp, net_ok:netOk, check_dist:checkDist};
   const {data:row,error} = await sb.from('att_records').insert(ins).select().single();
   if(error){ toast('저장 오류: '+error.message); cancelCheckin(); return; }
-  // 상태/페널티 판정 — v1.9 첫 체크인 또는 주말/공휴일이면 페널티 유예
+  // 상태/페널티 판정 — v1.13 주말·공휴일은 자율체크(정시). 첫 체크인은 '상태(지각 등)는 정확히' 표기하되 벌금만 면제
   let status, fine=null;
-  const grace = isFirst || nonWork;
   if(mode==='office'){
     const late=isLate(row.check_time, ME.work_start_override||SETTINGS.work_start);
-    if(grace){ status='ontime'; fine=null; }
-    else { status= late?'late':'ontime'; if(late) fine={type:'late', base:SETTINGS.fine_late}; }
+    if(nonWork){ status='ontime'; }
+    else { status= late?'late':'ontime'; if(late && !isFirst) fine={type:'late', base:SETTINGS.fine_late}; }
   } else {
-    if(grace){ status='field_ok'; fine=null; }
-    else { status= fieldOk?'field_ok':'field_noreport'; if(!fieldOk) fine={type:'field_noreport', base:SETTINGS.fine_noreport}; }
+    if(nonWork){ status='field_ok'; }
+    else { status= fieldOk?'field_ok':'field_noreport'; if(!fieldOk && !isFirst) fine={type:'field_noreport', base:SETTINGS.fine_noreport}; }
   }
   await sb.from('att_records').update({status}).eq('id',row.id);
   if(fine){
