@@ -50,6 +50,17 @@
   .btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);box-shadow:var(--sh-sm)}
   .btn.ghost:active{background:#f6f8fc}
   .btn.mini,.mini{width:auto;display:inline-block;padding:8px 14px;font-size:12.5px;border-radius:999px;margin-top:0}
+  /* v2.6 팀원 관리 버튼 한 줄 — 화면 폭에 맞춰 글자 크기 조절 */
+  .mbtns{container-type:inline-size;margin-top:8px}
+  .mbtns>div{display:flex;flex-wrap:nowrap;gap:4px}
+  .mbtns .btn.mini{flex:1 1 auto;min-width:0;padding:10px 2px;white-space:nowrap;letter-spacing:-.4px;font-size:10.5px;font-size:clamp(9px,3.6cqw,12.5px)}
+  @container (max-width:240px){ .mbtns>div{flex-wrap:wrap} }   /* 아주 좁은 화면은 넘치지 않게 두 줄 */
+  /* v2.7 현황·페널티 줄: 윗줄=이름+상태+버튼(나란히), 아랫줄=주소·내용 */
+  .row.trow{display:block}
+  .trow-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .trow-right{margin-left:auto;text-align:right}
+  .tb{display:inline-flex;gap:4px;margin-left:4px;vertical-align:middle}
+  .tb .btn.mini{padding:5px 9px;font-size:11.5px;white-space:nowrap}
   .big2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
   .bigbtn{position:relative;padding:28px 12px;border-radius:24px;color:#fff;font-size:17px;font-weight:800;text-align:center;line-height:1.35;
           box-shadow:0 14px 28px rgba(17,24,39,.20);overflow:hidden;transition:transform .09s ease,box-shadow .15s ease}
@@ -343,7 +354,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v2.5';
+const VER = 'v2.7';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 // v2.0 로그인하면 받는 열쇠를 요청마다 함께 보냄 → 서버가 누구인지 확인하고 권한만큼만 보여줌
@@ -377,6 +388,16 @@ async function loadMemberMap(){
   const {data}=await sb.from('att_members').select(MEMBER_COLS).order('team').order('name');
   MEMMAP={}; (data||[]).forEach(m=>MEMMAP[m.id]=m);
   return (data||[]).filter(canSee);
+}
+// v2.6 주소의 시·도 이름을 짧게 (저장된 원본은 그대로 두고 화면 표시만)
+const SIDO={'서울특별시':'서울','부산광역시':'부산','대구광역시':'대구','인천광역시':'인천','광주광역시':'광주','대전광역시':'대전','울산광역시':'울산','세종특별자치시':'세종',
+  '경기도':'경기','강원특별자치도':'강원','강원도':'강원','충청북도':'충북','충청남도':'충남','전북특별자치도':'전북','전라북도':'전북','전라남도':'전남',
+  '경상북도':'경북','경상남도':'경남','제주특별자치도':'제주','제주도':'제주'};
+function shortAddr(a){
+  const t=String(a||'').trim(), i=t.indexOf(' '), head=i<0?t:t.slice(0,i), rest=i<0?'':t.slice(i);
+  // 2026-07 통합특별시: 구(옛 광주)는 '광주', 시·군(옛 전남)은 '전남'
+  if(head==='전남광주통합특별시'||head==='광주특별시') return (/^ (동|서|남|북|광산)구( |$)/.test(rest)?'광주':'전남')+rest;
+  return (SIDO[head]||head)+rest;
 }
 // v1.16 카카오 지도 — 좌표→주소 변환 (실패해도 앱은 정상 동작)
 let GEOCODER=null;
@@ -753,7 +774,7 @@ async function renderToday(){
     if(rec.photo_url) loc += ' · 📎사진첨부';
     if(rec.mode==='office' && rec.net_ok===false) loc += ' · 🌐사무실망 아님';
     if(rec.mode==='office' && rec.check_dist!=null && !rec.check_addr) loc += ' · 사무실에서 '+rec.check_dist+'m';
-    const addrLine = rec.check_addr ? `<p class="muted center" style="margin-top:6px;font-size:12.5px">📍 ${esc(rec.check_addr)}</p>` : '';
+    const addrLine = rec.check_addr ? `<p class="muted center" style="margin-top:6px;font-size:12.5px">📍 ${esc(shortAddr(rec.check_addr))}</p>` : '';
     const problem=['late','absent','field_noreport'].includes(rec.status);
     area.innerHTML=`<div class="result ${cls}">${txt}</div>${addrLine}<p class="muted center" style="margin-top:8px">${rec.memo?esc(rec.memo)+' ':''}${loc}</p>${urgentNote(urg,problem)}`;
   } else {
@@ -1293,9 +1314,9 @@ async function adminToday(){
       // 관리자 조정: 비정상(지각/무보고/무단결근/휴일)엔 '취소(정상출근)'·'휴일'
       if(!canManage(m)){ /* 조회만 */ }
       else if(['late','field_noreport','absent','excused'].includes(r.status)){
-        right+=` <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button> <button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button>`;
+        right+=`<span class="tb"><button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button><button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button></span>`;
       } else if(r.status==='holiday'){
-        right+=` <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button>`;
+        right+=`<span class="tb"><button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button></span>`;
       }
     } else if(!isWork){
       right='<span class="badge b-gray">휴무일</span>';   // 주말·공휴일: 결근 처리 안 함
@@ -1310,9 +1331,9 @@ async function adminToday(){
     } else if(!canManage(m)){
       right='<span class="badge b-gray">미체크</span>';
     } else {
-      right=`<button class="btn red mini" onclick="markAbsent(${m.id},'${esc(m.name)}')">무단결근</button> <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button> <button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button>`;
+      right=`<span class="tb"><button class="btn red mini" onclick="markAbsent(${m.id},'${esc(m.name)}')">무단결근</button><button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button><button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button></span>`;
     }
-    rows.push({team:m.team||'', tag, html:`<div class="row"><div><b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'')}</span>${urgSet.has(m.id)?' <span class="badge b-amber">긴급사유 검토</span>':''}${r&&r.check_addr?'<div class="muted" style="font-size:11.5px">📍 '+esc(r.check_addr)+'</div>':''}${r&&r.memo?'<div class="muted">'+esc(r.memo)+'</div>':''}</div><div style="text-align:right">${right}</div></div>`});
+    rows.push({team:m.team||'', tag, html:`<div class="row trow"><div class="trow-top"><div><b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'')}</span>${urgSet.has(m.id)?' <span class="badge b-amber">긴급사유 검토</span>':''}</div><div class="trow-right">${right}</div></div>${r&&r.check_addr?'<div class="muted" style="font-size:11.5px">📍 '+esc(shortAddr(r.check_addr))+'</div>':''}${r&&r.memo?'<div class="muted">'+esc(r.memo)+'</div>':''}</div>`});
   });
   if(!seesAll() || !rows.length) html+=rows.map(x=>x.html).join('');   // 팀 관리자: 자기 팀 목록 그대로
   else {
@@ -1499,7 +1520,7 @@ async function adminFine(){
     } else {
       act = `<button class="btn ghost mini" onclick="unwaiveFine(${f.id})">면제취소</button>`;
     }
-    html+=`<div class="row"><div><b>${esc(f.name)}</b> <span class="muted">${esc(MEMMAP[f.member_id].team||'')}</span> · ${f.fine_date}<br><span class="badge b-amber">${tyName[f.type]||f.type}</span> <b>${won(f.waived?0:c.total)}</b>${od} ${st}</div><div style="text-align:right;min-width:100px">${act}</div></div>`;
+    html+=`<div class="row trow"><div class="trow-top"><div><b>${esc(f.name)}</b> <span class="muted">${esc(MEMMAP[f.member_id].team||'')}</span> · ${f.fine_date}</div><div class="trow-right"><span class="tb">${act}</span></div></div><div style="margin-top:4px"><span class="badge b-amber">${tyName[f.type]||f.type}</span> <b>${won(f.waived?0:c.total)}</b>${od} ${st}</div></div>`;
   });
   if(!fines||!fines.length) html+='<p class="muted">해당 월 페널티가 없습니다.</p>';
   html+='</div>';
@@ -1780,7 +1801,7 @@ function paintMemMgr(){
     const btns = !can ? '' : `<button class="btn green mini" onclick="openException(${m.id})">예외입력</button> <button class="btn ghost mini" onclick="resetDevice(${m.id},'${esc(m.name)}')">기기초기화</button> <button class="btn ghost mini" onclick="resetPin(${m.id},'${esc(m.name)}')">비밀번호초기화</button> <button class="btn ghost mini" onclick="editPhone(${m.id})">번호수정</button> `+
       (String(m.id)===String(ME.id)?'':`<button class="btn ghost mini" onclick="toggleMember(${m.id},${!m.active})">${m.active?'비활성':'활성'}</button>`)+
       (isAdmin()?` <button class="btn red mini" onclick="delMember(${m.id},'${esc(m.name)}')">삭제</button>`:'');
-    return `<div class="row" style="display:block">${info}${btns?'<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px">'+btns+'</div>':''}</div>`;
+    return `<div class="row" style="display:block">${info}${btns?'<div class="mbtns"><div>'+btns+'</div></div>':''}</div>`;
   };
   const none='<p class="muted">팀원이 없습니다.</p>';
   if(!seesAll()){ $('memMgr').innerHTML=memList.map(card).join('')||none; return; }   // 팀 관리자: 자기 팀 목록 그대로
