@@ -343,7 +343,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v2.4';
+const VER = 'v2.5';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 // v2.0 로그인하면 받는 열쇠를 요청마다 함께 보냄 → 서버가 누구인지 확인하고 권한만큼만 보여줌
@@ -642,6 +642,7 @@ async function openMember(){
   // v2.4 내 예외(요일·출근시간)를 받아 와야 아래 화면에 반영됨
   const {data:exc}=await sb.from('att_members').select('work_start_override,exempt_weekdays').eq('id',ME.id).maybeSingle();
   if(exc) Object.assign(ME,exc);
+  await loadAccounts();
   updateSignupBadge();
   ['mCheckBox','mReqCard','mSumCard'].forEach(i=>$(i).classList.toggle('hide',!!ME.off));
   $('mOffNote').classList.toggle('hide',!ME.off);
@@ -742,10 +743,10 @@ async function renderToday(){
     const penalty=(amt)=> pending ? ' (페널티 보류 — 긴급사유 검토 중)' : ' (페널티 '+won(amt)+')';
     let cls='ok', txt='';
     if(rec.status==='ontime'){ txt = rec.check_time ? ('정시 출근 ✅ '+kstHM(rec.check_time)) : '정상 출근 ✅ (관리자 확인)'; }
-    else if(rec.status==='late'){ cls='late'; txt='지각 ⚠️ '+kstHM(rec.check_time)+(hasFine('late')?penalty(SETTINGS.fine_late):' (첫 체크인 — 벌금 면제)'); }
+    else if(rec.status==='late'){ cls='late'; txt='지각 ⚠️ '+kstHM(rec.check_time)+(hasFine('late')?penalty(SETTINGS.fine_late):(finesOn(ME.team)?' (첫 체크인 — 벌금 면제)':'')); }
     else if(rec.status==='absent'){ cls='bad'; txt='무단결근 ⚠️'+(hasFine('absent')?penalty(SETTINGS.fine_absent):''); }
     else if(rec.status==='field_ok'){ txt='직출 체크인 완료 ✅ '+kstHM(rec.check_time); }
-    else if(rec.status==='field_noreport'){ cls='bad'; txt='직출(사전보고 없음) ⚠️ '+(hasFine('field_noreport')?('페널티 '+won(SETTINGS.fine_noreport)):'첫 체크인 — 벌금 면제'); }
+    else if(rec.status==='field_noreport'){ cls='bad'; txt='직출(사전보고 없음) ⚠️ '+(hasFine('field_noreport')?('페널티 '+won(SETTINGS.fine_noreport)):(finesOn(ME.team)?'첫 체크인 — 벌금 면제':'')); }
     else if(rec.status==='holiday'){ txt=(rec.memo==='월차'?'월차':'휴일')+' 🌴 (오늘은 쉬는 날)'; }
     else { txt='체크인 완료'; }
     let loc = (rec.lat&&rec.lng)?` · <a class="maplink" href="${mapLink(rec.lat,rec.lng)}" target="_blank">📍지도</a>`:'';
@@ -771,7 +772,7 @@ async function renderToday(){
 }
 // v1.20 상태 아래에 붙는 긴급사유 안내/버튼
 function urgentNote(urg,problem){
-  if(urg.some(r=>r.status==='pending')) return '<p class="center" style="margin-top:10px;font-weight:800;color:#b45309">긴급사유 검토 중 ⏳ (벌금 보류)</p>';
+  if(urg.some(r=>r.status==='pending')) return '<p class="center" style="margin-top:10px;font-weight:800;color:#b45309">긴급사유 검토 중 ⏳'+(finesOn(ME.team)?' (벌금 보류)':'')+'</p>';
   if(urg.some(r=>r.status==='approved')) return '<p class="center muted" style="margin-top:10px">긴급사유 인정 ✅</p>';
   let h = urg.some(r=>r.status==='rejected') ? '<p class="center" style="margin-top:10px;font-weight:800;color:#be123c">긴급사유가 반려되었습니다</p>' : '';
   if(problem && urgentDates().includes(todayKST())) h+='<button class="btn red" onclick="openUrgentForm()">🚨 긴급사유 제출</button>';
@@ -988,7 +989,7 @@ async function submitUrgent(){
     const {error}=await sb.from('att_requests').insert({member_id:ME.id,name:ME.name,req_date:date,type:'urgent',meeting_time:null,is_regional:false,reason,photo_url:photo,status:'pending'});
     if(error){ toast('제출 오류: '+error.message); return; }
     $('urgReason').value=''; $('urgFile').value=''; $('urgentForm').classList.add('hide');
-    toast('긴급사유를 제출했습니다 — 관리자 확인 전까지 벌금 보류');
+    toast('긴급사유를 제출했습니다'+(finesOn(ME.team)?' — 관리자 확인 전까지 벌금 보류':''));
     await renderToday(); await renderMyRequests(); await renderMySummary(); await renderBoard();
   } finally { btn.disabled=false; }
 }
@@ -1047,16 +1048,16 @@ async function copyAppUrl(){
 }
 function showRules(){
   $('rulesTitle').textContent='📋 출근체크 기준';
-  const s=SETTINGS||{}; const mws=hm5(s.manager_work_start||'09:00'), mgr=!!ME&&ME.role==='manager';
-  const mine=ME&&ME.type!=='admin'?ME:null, ws=(mine&&mine.work_start_override)?hm5(mine.work_start_override):(mgr?mws:hm5(s.work_start)), fc=hm5(s.field_cutoff||'10:30'), lim=s.leave_monthly_limit||1, dh=s.report_deadline_hour||20;
+  const s=SETTINGS||{};
+  const mine=ME&&ME.type!=='admin'?ME:null, ws=hm5(s.work_start), noFine=!!mine&&!finesOn(mine.team), fc=hm5(s.field_cutoff||'10:30'), lim=s.leave_monthly_limit||1, dh=s.report_deadline_hour||20;
   const dt=(dh>12?'저녁 '+(dh-12):String(dh))+'시';
   const fl=won(s.fine_late||20000), fa=won(s.fine_absent||50000);
   const sec=(title,items)=>'<div class="rules-h">'+title+'</div><ul class="rules-ul">'+items.map(i=>'<li>'+i+'</li>').join('')+'</ul>';
   $('rulesBody').innerHTML =
-    sec('⏰ 출근 시간 ('+(mgr?'팀 관리자':'팀원')+')',[
-      (mine&&(mine.exempt_weekdays||[]).length?'나의 출근 요일 <b>'+workDays(mine).join('·')+'</b> — ':'월~금 ')+'<b>'+ws+'까지</b> 출근체크',
+    sec('⏰ 출근 시간 (팀원)',[
+      '월~금 <b>'+ws+'까지</b> 출근체크',
       '<b>'+addMinutes(ws,1)+'부터 지각</b>',
-      ...(mgr?[]:['팀 관리자는 <b>'+mws+'까지</b>']),
+      ...(mine&&excLabel(mine)?['⭐ <b>나의 예외</b> — '+workDays(mine).join('·')+' <b>'+startOf(mine)+'까지</b> ('+addMinutes(startOf(mine),1)+'부터 지각)']:[]),
       '오후 <b>1:00</b>까지 체크가 없으면 <b>무단결근</b>'])+
     sec('🏢 사무실 출근',[
       '사무실에 도착해서 <b>[사무실 출근]</b> 버튼 → 위치 확인',
@@ -1074,14 +1075,14 @@ function showRules(){
     sec('🚨 긴급사유 제출 (갑작스러운 사고·병가 등)',[
       '<b>사유</b>를 적고 <b>증빙서류</b>(영수증·확인서 사진)를 제출',
       '당일 제출 가능, <b>다음 근무일 낮 12시</b>까지',
-      '검토 중에는 벌금 <b>보류</b>',
+      ...(noFine?[]:['검토 중에는 벌금 <b>보류</b>']),
       '관리자 판단: <b>정상출근 인정</b> 또는 <b>휴가 처리</b> / <b>반려</b>',
-      '반려되면 벌금이 유지됩니다'])+
+      ...(noFine?[]:['반려되면 벌금이 유지됩니다'])])+
     sec('📷 위치 오류 시',[
       '위치가 안 잡힐 때만 <b>타임마크 사진</b>으로 체크 (사진은 영업일 5일 보관)'])+
-    sec('💰 페널티',[
+    (noFine?'':sec('💰 페널티',[
       '지각 <b>'+fl+'</b> · 무단결근 <b>'+fa+'</b>',
-      '면제·예외 적용은 SM 권한'])+
+      '면제·예외 적용은 SM 권한']))+
     sec('🌴 주말·공휴일',['출근체크 안 해도 됩니다']);
   $('rulesModal').classList.remove('hide');
 }
@@ -1156,6 +1157,8 @@ async function loadAccounts(){
   SETTINGS.fine_accounts=data||{};
   return SETTINGS.fine_accounts;
 }
+// v2.5 벌금제 = 계좌를 등록한 팀만 (실제 기록 차단은 서버 SQL E가 담당)
+const finesOn=team=>!!((SETTINGS.fine_accounts||{})[team||'']||{}).number;
 async function renderAcctForm(){
   const acc=await loadAccounts();
   if(!$('acBank')) return;
@@ -1232,7 +1235,7 @@ async function saveAccount(){
   const empty=!bank && !number && !holder;
   if(!empty && (!bank||!number||!holder)){ toast('은행·계좌번호·예금주를 모두 입력하세요'); return; }
   if(!empty && !/^[0-9][0-9\- ]{5,}$/.test(number)){ toast('계좌번호는 숫자와 - 만 입력하세요'); return; }
-  if(!confirm(empty ? team+' 계좌를 지울까요?' : team+' 벌금 계좌를 저장할까요?\n\n'+bank+' '+number+'\n예금주 '+holder)) return;
+  if(!confirm(empty ? team+' 계좌를 지울까요?\n지우면 앞으로 이 팀은 벌금이 기록되지 않습니다.' : team+' 벌금 계좌를 저장할까요?\n\n'+bank+' '+number+'\n예금주 '+holder)) return;
   const {error}=await sb.rpc('att_save_account',{p_team:team, p_acc: empty?null:{bank,number,holder}});
   if(error){ toast('저장 오류: '+error.message); return; }
   await loadAccounts(); toast(empty?'계좌를 지웠습니다':team+' 계좌 저장 완료'); await renderFineBoard();
@@ -1337,7 +1340,8 @@ function paintTodayFolds(){
 function toggleTodayTeam(i){ const t=todayTeams[i]; if(closedTeams.has(t)) closedTeams.delete(t); else closedTeams.add(t); paintTodayFolds(); }
 function toggleTodayAll(){ closedTeams=todayTeams.some(t=>closedTeams.has(t)) ? new Set() : new Set(todayTeams); paintTodayFolds(); }
 async function markAbsent(id,name){
-  if(!confirm(name+' 무단결근 처리 (페널티 '+won(SETTINGS.fine_absent)+')?')) return;
+  await loadAccounts();
+  if(!confirm(name+' 무단결근 처리'+(finesOn((MEMMAP[id]||{}).team)?' (페널티 '+won(SETTINGS.fine_absent)+')':'')+'?')) return;
   await sb.from('att_records').insert({member_id:id,name,work_date:adminDate,mode:'absent',status:'absent',check_time:null});
   await sb.from('att_fines').insert({member_id:id,name,fine_date:adminDate,type:'absent',base_amount:SETTINGS.fine_absent});
   toast('무단결근 처리'); adminToday();
@@ -1663,7 +1667,7 @@ async function adminSet(){
     <button class="btn" onclick="addHoliday()">공휴일 추가</button>
   </div>
   <div class="card" id="acctCard"><h3>벌금 입금 계좌</h3>
-    <p class="muted">계좌를 저장하면 아래에 <b>벌금 현황</b>과 단톡방 복사 버튼이 생깁니다. 벌금제를 운영하지 않는 팀은 비워 두세요.</p>
+    <p class="muted">계좌를 저장한 팀만 <b>벌금이 기록</b>되고, 아래에 <b>벌금 현황</b>과 단톡방 복사 버튼이 생깁니다. 벌금제를 운영하지 않는 팀은 비워 두세요.</p>
     <label class="fld">은행</label><input id="acBank" placeholder="예: 카카오뱅크">
     <label class="fld">계좌번호</label><input id="acNum" inputmode="numeric">
     <label class="fld">예금주</label><input id="acHolder">
