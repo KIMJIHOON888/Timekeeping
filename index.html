@@ -121,6 +121,12 @@
   .fold{border:1px solid var(--line);border-radius:14px;margin-top:8px;overflow:hidden}
   .fold-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;border:0;background:#f8fafc;color:var(--ink);font-size:14.5px;cursor:pointer;scroll-margin-top:72px}
   .fold-body{padding:0 12px}
+  .fold-sum{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+  .daygrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .daychip input{display:none}
+  .daychip span{display:block;text-align:center;padding:12px 0;border:1.5px solid var(--line);border-radius:12px;font-weight:800;font-size:14px;cursor:pointer}
+  .daychip input:checked+span{background:#059669;border-color:#059669;color:#fff}
+  .copybox{white-space:pre-wrap;word-break:break-all;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.7;margin-top:6px}
 </style>
 </head>
 <body>
@@ -195,8 +201,7 @@
     </div>
 
     <div class="card">
-      <h3>📢 오늘 지각/결근 · 연체 현황</h3>
-      <div id="mAccount"></div>
+      <h3>📢 오늘 지각/결근 현황</h3>
       <div id="mBoard"></div>
     </div>
 
@@ -249,7 +254,7 @@
 
     <div class="card" id="mSumCard">
       <h3>이번 달 내 현황</h3>
-      <div class="sumgrid" id="mSummary"></div>
+      <div class="sumgrid" id="mSummary" style="grid-template-columns:1fr 1fr 1fr"></div>
     </div>
     <button class="btn icon3d" style="margin:12px 16px 0;width:calc(100% - 32px)" onclick="installApp()">📲 홈 화면에 아이콘 만들기</button>
     <button class="btn ghost" style="margin:12px 16px;width:calc(100% - 32px)" onclick="logout()">로그아웃</button>
@@ -309,6 +314,25 @@
     <button class="btn ghost" onclick="closePhoneModal()">취소</button>
   </div>
 </div>
+<div id="excModal" class="modal hide" onclick="if(event.target===this)closeException()">
+  <div class="modal-box">
+    <h3 id="excTitle" style="margin:0 0 6px;font-size:16px;color:var(--ink)"></h3>
+    <label class="fld">출근 요일 — 고른 요일만 출근체크</label>
+    <div class="daygrid" id="excDays">
+      <label class="daychip"><input type="checkbox" value="1"><span>월</span></label>
+      <label class="daychip"><input type="checkbox" value="2"><span>화</span></label>
+      <label class="daychip"><input type="checkbox" value="3"><span>수</span></label>
+      <label class="daychip"><input type="checkbox" value="4"><span>목</span></label>
+      <label class="daychip"><input type="checkbox" value="5"><span>금</span></label>
+    </div>
+    <label class="fld">출근시간 (이 시간까지 정상출근)</label>
+    <div style="display:flex;gap:6px;align-items:center"><input id="excTime" type="time" min="06:00" max="12:59" style="flex:1;min-width:0"><button type="button" class="btn ghost mini" onclick="document.getElementById('excTime').value=''">비우기</button></div>
+    <p class="muted" style="font-size:12px;margin-top:8px;line-height:1.6">요일을 안 고르면 월~금 모두 출근<br>시간을 비우면 기본 <b id="excBase"></b></p>
+    <button class="btn green" onclick="saveException(false)">저장</button>
+    <button class="btn ghost" onclick="saveException(true)">예외 해제</button>
+    <button class="btn ghost" onclick="closeException()">취소</button>
+  </div>
+</div>
 <div id="rulesModal" class="modal hide" onclick="if(event.target===this)closeRules()">
   <div class="modal-box">
     <h3 id="rulesTitle" style="margin:0 0 14px;font-size:16px;color:var(--ink)">📋 출근체크 기준</h3>
@@ -319,7 +343,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v2.3';
+const VER = 'v2.4';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 // v2.0 로그인하면 받는 열쇠를 요청마다 함께 보냄 → 서버가 누구인지 확인하고 권한만큼만 보여줌
@@ -340,6 +364,14 @@ const canManage=m=>!!m && (isAdmin() || (isLead() && (String(m.id)===String(ME.i
 // v2.0 지점장·'출근체크 제외'는 근태 명단에서 빠짐 / 팀 관리자는 정시 09:00
 const isOff=m=>!!m && (m.role==='branch' || !!m.att_skip);
 const startOf=m=>hm5((m&&m.work_start_override) || (m&&m.role==='manager' ? (SETTINGS.manager_work_start||'09:00') : SETTINGS.work_start));
+// v2.4 예외입력: exempt_weekdays=출근하지 않는 요일(1=월~5=금), work_start_override=개인 출근시간
+const DAY_NAMES=['일','월','화','수','목','금','토'];
+const workDays=m=>[1,2,3,4,5].filter(i=>!((m&&m.exempt_weekdays)||[]).includes(i)).map(i=>DAY_NAMES[i]);
+const isOffDay=(m,d)=>((m&&m.exempt_weekdays)||[]).includes(wdIdx(d));
+function excLabel(m){
+  const days=(m.exempt_weekdays||[]).length?workDays(m).join('·'):'', t=m.work_start_override?hm5(m.work_start_override):'';
+  return (days||t) ? '예외 '+[days,t].filter(Boolean).join(' ') : '';
+}
 let MEMMAP={};
 async function loadMemberMap(){
   const {data}=await sb.from('att_members').select(MEMBER_COLS).order('team').order('name');
@@ -607,6 +639,9 @@ async function openMember(){
   $('topTitle').textContent='근태체크';
   $('mName').textContent = ME.name + (ME.team?' · '+ME.team:'') + (isLead()?' · '+ROLE_NAME[ME.role]:'');
   $('mManageBtn').classList.toggle('hide',!isLead());
+  // v2.4 내 예외(요일·출근시간)를 받아 와야 아래 화면에 반영됨
+  const {data:exc}=await sb.from('att_members').select('work_start_override,exempt_weekdays').eq('id',ME.id).maybeSingle();
+  if(exc) Object.assign(ME,exc);
   updateSignupBadge();
   ['mCheckBox','mReqCard','mSumCard'].forEach(i=>$(i).classList.toggle('hide',!!ME.off));
   $('mOffNote').classList.toggle('hide',!ME.off);
@@ -619,7 +654,6 @@ async function openMember(){
   await renderMyRequests();
   await renderMySummary();
   await renderBoard();
-  await renderAccount();
 }
 // v1.14 미체크 자동 판정 대상 — 근무일·활성·대기경과·기록없음·신청없음 / 출근시간↑ 지각, 13시↑ 무단결근
 async function getNoShows(d, team){
@@ -667,21 +701,17 @@ async function cleanupOldPhotos(){
   // v1.20 긴급사유 증빙사진도 같은 기준으로 삭제 (검토 중인 건은 보존)
   await sb.from('att_requests').update({photo_url:null}).eq('type','urgent').neq('status','pending').lt('req_date',cutoff).not('photo_url','is',null);
 }
-// v1.4 모든 팀원에게 보이는 오늘 지각/결근 + 연체중 현황판 (입금 독려)
+// v2.4 모든 팀원에게 보이는 오늘 지각/결근 현황판
 async function renderBoard(){
   const d=todayKST();
-  await loadHolds();
   const {data:allRecs}=await sb.rpc('att_day_records',{p_date:d});
   let recs=(allRecs||[]).filter(r=>['late','absent','field_noreport'].includes(r.status));
-  let {data:fines}=await sb.from('att_fines').select('*').eq('paid',false).eq('waived',false);
   const noshows=await getNoShows(d, ME.team);   // v1.14 기록 없는 미체크 자동 표시
   if(ME.team){   // v2.0 본인 팀만
     const {data:tm}=await sb.from('att_members').select('id').eq('team',ME.team);
     const ids=new Set((tm||[]).map(x=>x.id));
-    recs=(recs||[]).filter(r=>ids.has(r.member_id)); fines=(fines||[]).filter(f=>ids.has(f.member_id));
+    recs=(recs||[]).filter(r=>ids.has(r.member_id));
   }
-  const od={};
-  (fines||[]).forEach(f=>{ const c=fineCalc(f); if(c.days>0){ od[f.name]=Math.max(od[f.name]||0,c.days); } });
   let items=[];
   (recs||[]).forEach(r=>{ items.push({name:r.name, lbl:(r.status==='late'?'지각':r.status==='absent'?'결근':'직출(무보고)')}); });
   noshows.forEach(n=>{ items.push({name:n.name, lbl:(n.kind==='absent'?'무단결근':'지각')}); });
@@ -692,11 +722,6 @@ async function renderBoard(){
     ).join('')+'</div></div>';
   } else {
     html+='<p class="muted">오늘 지각/결근자가 없습니다 👍</p>';
-  }
-  const odn=Object.keys(od);
-  if(odn.length){
-    html+='<div style="margin-top:10px"><b style="font-size:13px;color:#b45309">⏰ 연체중 (당일 입금 원칙)</b><div style="margin-top:4px">'+
-      odn.map(n=>`<span class="badge b-amber" style="margin:3px 3px 0 0">${esc(n)} 연체 ${od[n]}일</span>`).join('')+'</div></div>';
   }
   $('mBoard').innerHTML=html;
 }
@@ -726,7 +751,7 @@ async function renderToday(){
     let loc = (rec.lat&&rec.lng)?` · <a class="maplink" href="${mapLink(rec.lat,rec.lng)}" target="_blank">📍지도</a>`:'';
     if(rec.photo_url) loc += ' · 📎사진첨부';
     if(rec.mode==='office' && rec.net_ok===false) loc += ' · 🌐사무실망 아님';
-    if(rec.mode==='office' && rec.check_dist!=null) loc += ' · 사무실에서 '+rec.check_dist+'m';
+    if(rec.mode==='office' && rec.check_dist!=null && !rec.check_addr) loc += ' · 사무실에서 '+rec.check_dist+'m';
     const addrLine = rec.check_addr ? `<p class="muted center" style="margin-top:6px;font-size:12.5px">📍 ${esc(rec.check_addr)}</p>` : '';
     const problem=['late','absent','field_noreport'].includes(rec.status);
     area.innerHTML=`<div class="result ${cls}">${txt}</div>${addrLine}<p class="muted center" style="margin-top:8px">${rec.memo?esc(rec.memo)+' ':''}${loc}</p>${urgentNote(urg,problem)}`;
@@ -735,6 +760,7 @@ async function renderToday(){
     // v1.20 아직 체크 전 — 월차 안내 또는 지각/결근 상태 + 긴급사유 제출 버튼
     let head='', problem=false;
     if(onLeave){ head='<div class="result ok" style="margin-bottom:12px">월차 🌴 (오늘은 쉬는 날)</div>'; }
+    else if(isWorkday(todayKST()) && isOffDay(ME,todayKST())){ head='<div class="result ok" style="margin-bottom:12px">오늘은 출근 요일이 아닙니다 🌴</div>'; }
     else {
       const mine=(await getNoShows(todayKST())).find(x=>x.id===ME.id);
       if(mine){ problem=true; head= mine.kind==='absent'?'<div class="result bad">무단결근 ⚠️</div>':'<div class="result late">지각 ⚠️</div>'; }
@@ -833,8 +859,11 @@ async function saveCheckin(mode, gps, memo, photo){
   // 중복 방지
   const {data:ex} = await sb.from('att_records').select('id').eq('member_id',ME.id).eq('work_date',todayKST()).maybeSingle();
   if(ex){ toast('오늘은 이미 체크인했습니다'); await renderToday(); return; }
+  // v2.4 관리자가 방금 넣은 예외(요일·시간)도 바로 반영
+  const {data:exc}=await sb.from('att_members').select('work_start_override,exempt_weekdays').eq('id',ME.id).maybeSingle();
+  if(exc) Object.assign(ME,exc);
   // v1.22 사전신청 없는 직출은 먼저 확인 (취소하면 아무것도 저장하지 않음)
-  if(mode==='field' && isWorkday(todayKST())){
+  if(mode==='field' && isWorkday(todayKST()) && !isOffDay(ME,todayKST())){
     const {data:rq}=await sb.from('att_requests').select('type,status,auto_flag').eq('member_id',ME.id).eq('req_date',todayKST()).neq('status','rejected');
     const excused=(rq||[]).some(r=>(r.type==='field_meeting'||r.type==='monthly_leave') && isExcusing(r));
     if(!excused && !confirm('인정되는 사전신청이 없는 직출입니다.\n체크인하면 \'지각\'으로 기록됩니다. 계속할까요?')){ cancelCheckin(); return; }
@@ -878,7 +907,7 @@ async function saveCheckin(mode, gps, memo, photo){
   let requestId=null, fieldOk=true, photoField=false;
   const {data:todayReqs} = await sb.from('att_requests').select('id,type,status,auto_flag').eq('member_id',ME.id).eq('req_date',todayKST()).neq('status','rejected');
   const onLeave=(todayReqs||[]).some(r=>r.type==='monthly_leave' && isExcusing(r));
-  const freeDay = nonWork || onLeave;   // 주말·공휴일·월차는 지각 판정 없음
+  const freeDay = nonWork || onLeave || isOffDay(ME,todayKST());   // 주말·공휴일·월차·예외 휴무요일은 지각 판정 없음
   if(mode==='field'){
     const hit=(todayReqs||[]).find(r=>r.type==='field_meeting' && isExcusing(r));
     if(hit){ requestId=hit.id; fieldOk=true; } else { fieldOk=false; }
@@ -1019,13 +1048,13 @@ async function copyAppUrl(){
 function showRules(){
   $('rulesTitle').textContent='📋 출근체크 기준';
   const s=SETTINGS||{}; const mws=hm5(s.manager_work_start||'09:00'), mgr=!!ME&&ME.role==='manager';
-  const ws=mgr?mws:hm5(s.work_start), fc=hm5(s.field_cutoff||'10:30'), lim=s.leave_monthly_limit||1, dh=s.report_deadline_hour||20;
+  const mine=ME&&ME.type!=='admin'?ME:null, ws=(mine&&mine.work_start_override)?hm5(mine.work_start_override):(mgr?mws:hm5(s.work_start)), fc=hm5(s.field_cutoff||'10:30'), lim=s.leave_monthly_limit||1, dh=s.report_deadline_hour||20;
   const dt=(dh>12?'저녁 '+(dh-12):String(dh))+'시';
-  const fl=won(s.fine_late||20000), fa=won(s.fine_absent||50000), od=won(s.overdue_per_day||10000);
+  const fl=won(s.fine_late||20000), fa=won(s.fine_absent||50000);
   const sec=(title,items)=>'<div class="rules-h">'+title+'</div><ul class="rules-ul">'+items.map(i=>'<li>'+i+'</li>').join('')+'</ul>';
   $('rulesBody').innerHTML =
     sec('⏰ 출근 시간 ('+(mgr?'팀 관리자':'팀원')+')',[
-      '월~금 <b>'+ws+'까지</b> 출근체크',
+      (mine&&(mine.exempt_weekdays||[]).length?'나의 출근 요일 <b>'+workDays(mine).join('·')+'</b> — ':'월~금 ')+'<b>'+ws+'까지</b> 출근체크',
       '<b>'+addMinutes(ws,1)+'부터 지각</b>',
       ...(mgr?[]:['팀 관리자는 <b>'+mws+'까지</b>']),
       '오후 <b>1:00</b>까지 체크가 없으면 <b>무단결근</b>'])+
@@ -1045,14 +1074,13 @@ function showRules(){
     sec('🚨 긴급사유 제출 (갑작스러운 사고·병가 등)',[
       '<b>사유</b>를 적고 <b>증빙서류</b>(영수증·확인서 사진)를 제출',
       '당일 제출 가능, <b>다음 근무일 낮 12시</b>까지',
-      '검토 중에는 벌금 <b>보류</b> (연체료 없음)',
+      '검토 중에는 벌금 <b>보류</b>',
       '관리자 판단: <b>정상출근 인정</b> 또는 <b>휴가 처리</b> / <b>반려</b>',
-      '반려되면 벌금이 유지되고, 반려일 다음날부터 연체료가 붙습니다'])+
+      '반려되면 벌금이 유지됩니다'])+
     sec('📷 위치 오류 시',[
       '위치가 안 잡힐 때만 <b>타임마크 사진</b>으로 체크 (사진은 영업일 5일 보관)'])+
     sec('💰 페널티',[
       '지각 <b>'+fl+'</b> · 무단결근 <b>'+fa+'</b>',
-      '<b>당일 입금 원칙</b> — 미입금 시 연체료 하루 <b>'+od+'</b>',
       '면제·예외 적용은 SM 권한'])+
     sec('🌴 주말·공휴일',['출근체크 안 해도 됩니다']);
   $('rulesModal').classList.remove('hide');
@@ -1110,20 +1138,16 @@ async function renderMyRequests(){
 
 function reqLabel(t){ return {field_meeting:'현장미팅',monthly_leave:'월차',urgent:'긴급사유',personal:'개인일정'}[t]||t; }
 async function renderMySummary(){
-  await loadHolds();
   const ym=todayKST().slice(0,7);
   const {data:recs}=await sb.from('att_records').select('status,work_date').eq('member_id',ME.id).gte('work_date',ym+'-01');
   const r=recs||[];
   const ontime=r.filter(x=>x.status==='ontime').length;
   const late=r.filter(x=>x.status==='late').length;
   const field=r.filter(x=>x.status==='field_ok'||x.status==='field_noreport').length;
-  const {data:fines}=await sb.from('att_fines').select('*').eq('member_id',ME.id).gte('fine_date',ym+'-01');
-  let unpaid=0; (fines||[]).forEach(f=>{ if(!f.paid&&!f.waived&&!isHeld(f)) unpaid+=fineCalc(f).total; });
   $('mSummary').innerHTML=`
     <div><div class="n" style="color:var(--green)">${ontime}</div><div class="l">정시</div></div>
     <div><div class="n" style="color:var(--red)">${late}</div><div class="l">지각</div></div>
-    <div><div class="n" style="color:var(--blue)">${field}</div><div class="l">직출</div></div>
-    <div><div class="n" style="color:var(--amber)">${won(unpaid)}</div><div class="l">미납</div></div>`;
+    <div><div class="n" style="color:var(--blue)">${field}</div><div class="l">직출</div></div>`;
 }
 
 /* ----- v1.22 팀별 벌금 입금 계좌 (번호는 코드에 넣지 않고 DB 설정에만 저장) ----- */
@@ -1132,25 +1156,75 @@ async function loadAccounts(){
   SETTINGS.fine_accounts=data||{};
   return SETTINGS.fine_accounts;
 }
-async function renderAccount(){
-  const a=(await loadAccounts())[ME.team||''];
-  $('mAccount').innerHTML = (a&&a.number) ? `<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:14px;padding:12px 14px;margin-bottom:12px">
-    <div class="muted" style="font-size:12px;font-weight:800">💳 ${esc(ME.team||'')} 벌금 입금 계좌</div>
-    <div style="font-size:16px;font-weight:800;margin-top:4px">${esc(a.bank)} ${esc(a.number)}</div>
-    <div class="muted" style="font-size:13px">예금주 <b>${esc(a.holder)}</b></div>
-    <button class="btn" style="margin-top:8px" onclick="copyAccount()">📋 계좌번호 복사</button></div>` : '';
-}
-async function copyAccount(){
-  const a=(SETTINGS.fine_accounts||{})[ME.team||'']; if(!a) return;
-  const num=String(a.number).replace(/[^0-9]/g,'');   // 은행 앱에 바로 붙여넣기 좋게 숫자만
-  try{ await navigator.clipboard.writeText(num); toast(a.bank+' 계좌번호를 복사했습니다'); }
-  catch(e){ window.prompt('길게 눌러 복사하세요', num); }
-}
 async function renderAcctForm(){
   const acc=await loadAccounts();
   if(!$('acBank')) return;
   const a=acc[ME.team||'']||{};
   $('acBank').value=a.bank||''; $('acNum').value=a.number||''; $('acHolder').value=a.holder||'';
+  await renderFineBoard();
+}
+// v2.4 팀 벌금 현황 — 벌금 계좌를 등록한 팀만 표시
+let FINE_TEXT={today:'',unpaid:''};
+async function renderFineBoard(){
+  const el=$('fineBoard'); if(!el) return;
+  const acc=(SETTINGS.fine_accounts||{})[ME.team||''];
+  if(!(acc&&acc.number)){ el.classList.add('hide'); el.innerHTML=''; return; }
+  const today=todayKST();
+  let team, all, noshow;
+  try{
+    await loadHolds();
+    team=(await loadMemberMap()).filter(m=>m.team===ME.team);
+    all=await fetchPeriod('att_fines','id,member_id,name,fine_date,type,base_amount,paid,paid_date,waived,overdue_from','fine_date','2000-01-01','2100-01-01');
+    noshow=await getNoShows(today, ME.team);
+  }catch(e){ el.classList.remove('hide'); el.innerHTML='<h3>💰 벌금 현황</h3><p class="muted">불러오지 못했습니다. 인터넷 연결을 확인하고 설정 탭을 다시 눌러 주세요.</p>'; return; }
+  const names={}; team.forEach(m=>names[m.id]=m.name);
+  const fines=all.filter(f=>names[f.member_id] && !f.waived);
+  const tyName={late:'지각',field_noreport:'직출 무보고',personal_violation:'개인일정 위반',absent:'무단결근'};
+  const num=n=>(Number(n)||0).toLocaleString('ko-KR');
+  const day=(+today.slice(5,7))+'/'+(+today.slice(8,10))+'('+wdName(today).charAt(0)+')';
+  const account='💳 '+acc.bank+' '+acc.number+' (예금주 '+acc.holder+')';
+  // 오늘 지각·결근
+  const todayLines=fines.filter(f=>f.fine_date===today).map(f=>'· '+names[f.member_id]+' : '+(tyName[f.type]||f.type)+' '+won(f.base_amount)+(f.paid?' (입금완료)':isHeld(f)?' (보류)':''));
+  noshow.filter(x=>!fines.some(f=>f.fine_date===today && f.member_id===x.id)).forEach(x=>todayLines.push('· '+x.name+' : 미체크('+(x.kind==='absent'?'무단결근':'지각')+')'));
+  FINE_TEXT.today='📢 '+ME.team+' 오늘 지각·결근 '+day+'\n'+(todayLines.length?todayLines.join('\n')+'\n'+account:'· 없음 👍');
+  // 미납·연체 (사람별 합계)
+  const by={}; let paidSum=0;
+  fines.forEach(f=>{
+    const c=fineCalc(f);
+    if(f.paid){ paidSum+=c.total; return; }
+    if(c.held) return;
+    const x=by[f.member_id]||(by[f.member_id]={name:names[f.member_id],n:0,base:0,over:0,total:0,days:0});
+    x.n++; x.base+=f.base_amount||0; x.over+=c.overdue; x.total+=c.total; x.days=Math.max(x.days,c.days);
+  });
+  const list=Object.values(by).sort((a,b)=>b.total-a.total);
+  const base=list.reduce((a,x)=>a+x.base,0), over=list.reduce((a,x)=>a+x.over,0);
+  const unpaidLines=list.map((x,i)=>(i+1)+') '+x.name+' : '+won(x.total)+' ('+[x.n>1?x.n+'건':'', x.over?'벌금 '+num(x.base)+' + 연체료 '+num(x.over):'', x.days?'연체 '+x.days+'일':'당일'].filter(Boolean).join(' · ')+')');
+  FINE_TEXT.unpaid='💰 '+ME.team+' 벌금 미납 현황 '+day+' 기준\n'+(list.length?unpaidLines.join('\n')+'\n미납 합계 : '+won(base+over)+'\n'+account:'· 미납 없음 👍');
+  el.classList.remove('hide');
+  el.innerHTML=`<h3>💰 ${esc(ME.team)} 벌금 현황</h3>
+    <div class="sumgrid" style="grid-template-columns:1fr 1fr;margin-top:8px">
+      <div><div class="n" style="color:var(--red)">${won(base)}</div><div class="l">미납 벌금</div></div>
+      <div><div class="n" style="color:var(--amber)">${won(over)}</div><div class="l">연체료</div></div>
+      <div><div class="n" style="color:var(--green)">${won(paidSum)}</div><div class="l">입금 완료 (지금까지)</div></div>
+      <div><div class="n">${won(base+over+paidSum)}</div><div class="l">누적 합계 (지금까지)</div></div>
+    </div>
+    <p class="muted" style="font-size:11.5px;margin-top:8px">면제·긴급사유 보류는 합계에서 뺍니다.</p>
+    <div class="copybox" id="fineTodayText">${esc(FINE_TEXT.today)}</div>
+    <button class="btn" onclick="copyFine('today')">📋 오늘 지각자 복사</button>
+    <div class="copybox" id="fineUnpaidText" style="margin-top:16px">${esc(FINE_TEXT.unpaid)}</div>
+    <button class="btn" onclick="copyFine('unpaid')">📋 미납·연체 현황 복사</button>
+    <p class="muted" style="font-size:12px;margin-top:8px">입금을 확인하면 <b>월별·페널티</b> 탭에서 <b>입금완료</b>를 눌러 주세요. 미납 목록에서 빠집니다.</p>`;
+}
+function copyFine(kind){ copyText(FINE_TEXT[kind],'복사했습니다. 단톡방에 붙여넣으세요'); }
+function copyText(text,msg){
+  const fallback=()=>{
+    const t=document.createElement('textarea'); t.value=text; t.style.cssText='position:fixed;opacity:0;top:0;left:0';
+    document.body.appendChild(t); t.select(); t.setSelectionRange(0,text.length);
+    let done=false; try{ done=document.execCommand('copy'); }catch(e){}
+    t.remove(); toast(done?msg:'복사하지 못했습니다. 글자를 길게 눌러 복사해 주세요');
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(()=>toast(msg),fallback);
+  else fallback();
 }
 async function saveAccount(){
   const team=ME.team, bank=$('acBank').value.trim(), number=$('acNum').value.trim(), holder=$('acHolder').value.trim();
@@ -1161,7 +1235,7 @@ async function saveAccount(){
   if(!confirm(empty ? team+' 계좌를 지울까요?' : team+' 벌금 계좌를 저장할까요?\n\n'+bank+' '+number+'\n예금주 '+holder)) return;
   const {error}=await sb.rpc('att_save_account',{p_team:team, p_acc: empty?null:{bank,number,holder}});
   if(error){ toast('저장 오류: '+error.message); return; }
-  await loadAccounts(); toast(empty?'계좌를 지웠습니다':team+' 계좌 저장 완료');
+  await loadAccounts(); toast(empty?'계좌를 지웠습니다':team+' 계좌 저장 완료'); await renderFineBoard();
 }
 
 /* ===================== 관리자 ===================== */
@@ -1170,12 +1244,13 @@ function openAdmin(){
   show('scr-admin');
   $('topTitle').textContent = isAdmin() ? '시스템 관리자' : (ME.role==='branch' ? '지점장' : (ME.team||'')+' 팀 관리자');
   $('aBackBtn').classList.toggle('hide', isAdmin());   // 팀 관리자·지점장은 내 출근 화면으로 돌아갈 수 있음
-  statTeam=''; openTeams=null; adminTab('today');
+  statTeam=''; openTeams=null; closedTeams=new Set(); adminTab('today');
 }
 function adminTab(t){ curTab=t; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
   if(t==='today') adminToday(); else if(t==='req') adminReq(); else if(t==='fine') adminFine(); else if(t==='stat') adminStat(); else adminSet(); }
 
 /* --- 오늘 현황 --- */
+let closedTeams=new Set(), todayTeams=[];   // v2.4 접어 둔 팀 (기본은 모두 펼침)
 let adminDate=null;
 async function adminToday(){
   if(!adminDate) adminDate=todayKST();
@@ -1196,15 +1271,21 @@ async function adminToday(){
   const isWork=isWorkday(d);   // v1.9 주말·공휴일이면 결근 처리 안 함
   const dayLbl = isWork ? '' : ((wi===0||wi===6)?' · 주말(휴무)':' · 공휴일(휴무)');
   let html='<div class="card"><h3>'+d+' ('+wdName(d)+')'+dayLbl+' 팀원 현황</h3>';
+  const rows=[];
   (ms||[]).forEach(m=>{
     const r=recMap[m.id];
-    let right='';
+    let right='', tag='';
+    if(r) tag={late:'지각',absent:'결근',field_noreport:'무보고'}[r.status]||'';
+    else if(isWork && !leaveSet.has(m.id)){
+      if(m.activated_at==null) tag='미접속';
+      else if(d>m.activated_at && !(m.exempt_weekdays||[]).includes(wi)) tag='미체크';
+    }
     if(r){
       let b={ontime:['b-green','정상출근'],late:['b-red','지각'],field_ok:['b-blue','직출'],field_noreport:['b-amber','직출(무보고)'],absent:['b-red','무단결근'],holiday:['b-gray','휴일'],excused:['b-gray','휴일']}[r.status]||['b-gray',r.status||'체크'];
       let loc=(r.lat&&r.lng)?` <a class="maplink" href="${mapLink(r.lat,r.lng)}" target="_blank">📍</a>`:'';
       if(r.photo_url) loc+=` <button class="btn ghost mini" onclick="viewRecordPhoto(${r.id})">📎 사진</button>`;
       if(r.mode==='office' && r.net_ok===false) loc+=' <span class="badge b-amber">사무실망✗</span>';
-      if(r.mode==='office' && r.check_dist!=null) loc+=' <span class="muted">'+r.check_dist+'m</span>';
+      if(r.mode==='office' && r.check_dist!=null && !r.check_addr) loc+=' <span class="muted">'+r.check_dist+'m</span>';
       right=`<span class="badge ${b[0]}">${b[1]}</span> <span class="muted">${r.check_time?kstHM(r.check_time):''}</span>${loc}`;
       // 관리자 조정: 비정상(지각/무보고/무단결근/휴일)엔 '취소(정상출근)'·'휴일'
       if(!canManage(m)){ /* 조회만 */ }
@@ -1222,17 +1303,39 @@ async function adminToday(){
     } else if(d <= m.activated_at){
       right='<span class="badge b-gray">대기</span>';      // 첫 로그인 당일까지는 체크 안 함(다음날부터)
     } else if((m.exempt_weekdays||[]).includes(wi)){
-      right='<span class="badge b-gray">휴무(규칙)</span>';
+      right='<span class="badge b-gray">휴무(예외)</span>';
     } else if(!canManage(m)){
       right='<span class="badge b-gray">미체크</span>';
     } else {
       right=`<button class="btn red mini" onclick="markAbsent(${m.id},'${esc(m.name)}')">무단결근</button> <button class="btn ghost mini" onclick="markNormal(${m.id},'${esc(m.name)}','${d}')">취소</button> <button class="btn ghost mini" onclick="markHoliday(${m.id},'${esc(m.name)}','${d}')">휴일</button>`;
     }
-    html+=`<div class="row"><div><b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'')}</span>${urgSet.has(m.id)?' <span class="badge b-amber">긴급사유 검토</span>':''}${r&&r.check_addr?'<div class="muted" style="font-size:11.5px">📍 '+esc(r.check_addr)+'</div>':''}${r&&r.memo?'<div class="muted">'+esc(r.memo)+'</div>':''}</div><div style="text-align:right">${right}</div></div>`;
+    rows.push({team:m.team||'', tag, html:`<div class="row"><div><b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'')}</span>${urgSet.has(m.id)?' <span class="badge b-amber">긴급사유 검토</span>':''}${r&&r.check_addr?'<div class="muted" style="font-size:11.5px">📍 '+esc(r.check_addr)+'</div>':''}${r&&r.memo?'<div class="muted">'+esc(r.memo)+'</div>':''}</div><div style="text-align:right">${right}</div></div>`});
   });
+  if(!seesAll() || !rows.length) html+=rows.map(x=>x.html).join('');   // 팀 관리자: 자기 팀 목록 그대로
+  else {
+    todayTeams=[...new Set(teamNames().concat(rows.map(x=>x.team)))].filter(t=>rows.some(x=>x.team===t));
+    html+=`<div style="text-align:right"><button class="btn ghost mini" id="tFoldAll" onclick="toggleTodayAll()"></button></div>`+
+      todayTeams.map((t,i)=>{
+        const list=rows.filter(x=>x.team===t);
+        const sum=[['지각','b-red'],['결근','b-red'],['무보고','b-amber'],['미체크','b-amber'],['미접속','b-gray']].map(([k,c])=>{ const n=list.filter(x=>x.tag===k).length; return n?`<span class="badge ${c}">${k} ${n}</span>`:''; }).join('');
+        return `<div class="fold"><button type="button" class="fold-head" id="tfold${i}" onclick="toggleTodayTeam(${i})"><span><span class="arrow"></span> <b>${esc(t||'팀 없음')}</b> <span class="muted">${list.length}명</span></span><span class="fold-sum">${sum}</span></button><div class="fold-body" id="tbody${i}">${list.map(x=>x.html).join('')}</div></div>`;
+      }).join('');
+  }
   html+='</div>';
   $('todayList').innerHTML=html;
+  paintTodayFolds();
 }
+function paintTodayFolds(){
+  if(!$('tFoldAll')) return;
+  todayTeams.forEach((t,i)=>{
+    const head=$('tfold'+i), open=!closedTeams.has(t); if(!head) return;
+    head.setAttribute('aria-expanded',open); head.querySelector('.arrow').textContent=open?'▼':'▶';
+    $('tbody'+i).classList.toggle('hide',!open);
+  });
+  $('tFoldAll').textContent=todayTeams.some(t=>closedTeams.has(t))?'전체 열기':'전체 닫기';
+}
+function toggleTodayTeam(i){ const t=todayTeams[i]; if(closedTeams.has(t)) closedTeams.delete(t); else closedTeams.add(t); paintTodayFolds(); }
+function toggleTodayAll(){ closedTeams=todayTeams.some(t=>closedTeams.has(t)) ? new Set() : new Set(todayTeams); paintTodayFolds(); }
 async function markAbsent(id,name){
   if(!confirm(name+' 무단결근 처리 (페널티 '+won(SETTINGS.fine_absent)+')?')) return;
   await sb.from('att_records').insert({member_id:id,name,work_date:adminDate,mode:'absent',status:'absent',check_time:null});
@@ -1240,7 +1343,8 @@ async function markAbsent(id,name){
   toast('무단결근 처리'); adminToday();
 }
 // v1.11 취소 = 정상출근으로 기록 (기존 기록·벌금 제거 후 정상출근)
-async function markNormal(id,name,date){
+async function markNormal(id,name,date,asked){
+  if(!asked && !confirm(name+' 님을 '+date+' [정상출근]으로 바꿀까요?\n이 날의 기록과 벌금은 지워집니다.')) return;
   await sb.from('att_records').delete().eq('member_id',id).eq('work_date',date);
   await sb.from('att_fines').delete().eq('member_id',id).eq('fine_date',date);
   const {error}=await sb.from('att_records').insert({member_id:id,name,work_date:date,mode:'manual',status:'ontime',check_time:null});
@@ -1249,7 +1353,8 @@ async function markNormal(id,name,date){
   toast(name+' 정상출근 처리'); adminToday();
 }
 // v1.11 휴일 처리 (공휴일/휴가) — 기존 기록·벌금 제거 후 휴일
-async function markHoliday(id,name,date){
+async function markHoliday(id,name,date,asked){
+  if(!asked && !confirm(name+' 님을 '+date+' [휴일]로 처리할까요?\n이 날의 기록과 벌금은 지워집니다.')) return;
   await sb.from('att_records').delete().eq('member_id',id).eq('work_date',date);
   await sb.from('att_fines').delete().eq('member_id',id).eq('fine_date',date);
   const {error}=await sb.from('att_records').insert({member_id:id,name,work_date:date,mode:'holiday',status:'holiday',check_time:null});
@@ -1306,8 +1411,8 @@ async function decideUrgent(id,action){
   if(!q || q.status!=='pending'){ toast('이미 처리된 건입니다'); adminToday(); return; }
   const word={normal:'정상출근 인정',holiday:'휴가 처리',reject:'반려'}[action];
   if(!confirm(q.name+' '+q.req_date+' 긴급사유를 ['+word+'] 할까요?')) return;
-  if(action==='normal'){ await markNormal(q.member_id,q.name,q.req_date); return; }
-  if(action==='holiday'){ await markHoliday(q.member_id,q.name,q.req_date); return; }
+  if(action==='normal'){ await markNormal(q.member_id,q.name,q.req_date,true); return; }
+  if(action==='holiday'){ await markHoliday(q.member_id,q.name,q.req_date,true); return; }
   const {error}=await sb.from('att_requests').update({status:'rejected',decided_by:ME.name,decided_at:new Date().toISOString()}).eq('id',id);
   if(error){ toast('처리 오류: '+error.message); return; }
   await applyRejection(q);
@@ -1542,13 +1647,6 @@ async function adminSet(){
     <button class="btn" onclick="addTeam()">팀 추가</button>
   </div>
   </div>
-  <div class="card" id="acctCard"><h3>벌금 입금 계좌</h3>
-    <p class="muted">입력한 계좌는 우리 팀 팀원 화면에만 표시됩니다. 비워 두면 표시되지 않습니다.</p>
-    <label class="fld">은행</label><input id="acBank" placeholder="예: 카카오뱅크">
-    <label class="fld">계좌번호</label><input id="acNum" inputmode="numeric">
-    <label class="fld">예금주</label><input id="acHolder">
-    <button class="btn" onclick="saveAccount()">계좌 저장</button>
-  </div>
   <div class="card"><h3>팀원 관리</h3><p class="muted">팀원은 로그인 화면의 <b>가입 신청</b>으로 들어오고, '오늘 현황'에서 승인합니다.</p><button class="btn ghost hide" id="myTeamLink" onclick="copyJoinLink(ME.team)">🔗 우리 팀 가입 링크 복사</button><div id="memMgr"></div>
     <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
     <b style="font-size:13px">+ 팀원 추가</b>
@@ -1563,11 +1661,19 @@ async function adminSet(){
     <div id="holiList" style="margin:8px 0"></div>
     <label class="fld">공휴일 추가</label><input id="holiDate" type="date">
     <button class="btn" onclick="addHoliday()">공휴일 추가</button>
-  </div>`;
+  </div>
+  <div class="card" id="acctCard"><h3>벌금 입금 계좌</h3>
+    <p class="muted">계좌를 저장하면 아래에 <b>벌금 현황</b>과 단톡방 복사 버튼이 생깁니다. 벌금제를 운영하지 않는 팀은 비워 두세요.</p>
+    <label class="fld">은행</label><input id="acBank" placeholder="예: 카카오뱅크">
+    <label class="fld">계좌번호</label><input id="acNum" inputmode="numeric">
+    <label class="fld">예금주</label><input id="acHolder">
+    <button class="btn" onclick="saveAccount()">계좌 저장</button>
+  </div>
+  <div class="card hide" id="fineBoard"></div>`;
   // 팀 관리자·지점장: 팀 계좌와 팀원 관리만 / 시스템 관리자: 계좌 칸 없음(각 팀이 직접 입력)
   if(!isAdmin()){ $('setGlobal').remove(); $('holiCard').remove(); }
   else { renderIpList(); renderHolidays(); renderTeams(); }
-  if(isAdmin() || !ME.team) $('acctCard').remove();
+  if(isAdmin() || !ME.team){ $('acctCard').remove(); $('fineBoard').remove(); }
   $('myTeamLink').classList.toggle('hide', isAdmin() || !ME.team);
   fillTeamSelect(); renderMemMgr(); renderAcctForm();
 }
@@ -1664,10 +1770,10 @@ function paintMemMgr(){
   if(!$('memMgr')) return;
   const card=m=>{
     const role=m.role||'member', can=canManage(m);
-    let info=`<b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'팀 없음')}</span>${role!=='member'?' <span class="badge b-violet">'+ROLE_NAME[role]+'</span>':''}${m.active?'':' <span class="badge b-gray">비활성</span>'}${m.device_id?' <span class="badge b-blue">기기등록</span>':' <span class="badge b-gray">기기미등록</span>'}${m.pin_set?'':' <span class="badge b-amber">비밀번호 0000</span>'}${isOff(m)?' <span class="badge b-gray">근태 제외</span>':''}<div class="muted">${PH[m.id]?'📱 '+fmtPhone(PH[m.id]):'📱 번호 미등록'}</div>`;
+    let info=`<b>${esc(m.name)}</b> <span class="muted">${esc(m.team||'팀 없음')}</span>${role!=='member'?' <span class="badge b-violet">'+ROLE_NAME[role]+'</span>':''}${m.active?'':' <span class="badge b-gray">비활성</span>'}${m.device_id?' <span class="badge b-blue">기기등록</span>':' <span class="badge b-gray">기기미등록</span>'}${m.pin_set?'':' <span class="badge b-amber">비밀번호 0000</span>'}${isOff(m)?' <span class="badge b-gray">근태 제외</span>':''}${excLabel(m)?' <span class="badge b-green">'+esc(excLabel(m))+'</span>':''}<div class="muted">${PH[m.id]?'📱 '+fmtPhone(PH[m.id]):'📱 번호 미등록'}</div>`;
     if(isAdmin()) info+=`<div style="display:flex;gap:6px;margin-top:8px"><select style="flex:1;min-width:0" id="mt${m.id}" onchange="setMemberTeam(${m.id},this.value)">${teamOptions(m.team)}</select><select style="flex:1;min-width:0" id="mr${m.id}" onchange="setMemberRole(${m.id},this.value)">${Object.keys(ROLE_NAME).map(k=>`<option value="${k}" ${k===role?'selected':''}>${ROLE_NAME[k]}</option>`).join('')}</select></div>`;
     if(isAdmin() && role!=='branch') info+=`<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px"><input type="checkbox" style="width:auto" ${m.att_skip?'checked':''} onchange="setSkip(${m.id},this.checked)"> 출근체크 제외</label>`;
-    const btns = !can ? '' : `<button class="btn ghost mini" onclick="resetDevice(${m.id},'${esc(m.name)}')">기기초기화</button> <button class="btn ghost mini" onclick="resetPin(${m.id},'${esc(m.name)}')">비밀번호초기화</button> <button class="btn ghost mini" onclick="editPhone(${m.id})">번호수정</button> `+
+    const btns = !can ? '' : `<button class="btn green mini" onclick="openException(${m.id})">예외입력</button> <button class="btn ghost mini" onclick="resetDevice(${m.id},'${esc(m.name)}')">기기초기화</button> <button class="btn ghost mini" onclick="resetPin(${m.id},'${esc(m.name)}')">비밀번호초기화</button> <button class="btn ghost mini" onclick="editPhone(${m.id})">번호수정</button> `+
       (String(m.id)===String(ME.id)?'':`<button class="btn ghost mini" onclick="toggleMember(${m.id},${!m.active})">${m.active?'비활성':'활성'}</button>`)+
       (isAdmin()?` <button class="btn red mini" onclick="delMember(${m.id},'${esc(m.name)}')">삭제</button>`:'');
     return `<div class="row" style="display:block">${info}${btns?'<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-top:8px">'+btns+'</div>':''}</div>`;
@@ -1697,9 +1803,34 @@ function toggleAllTeams(){
   paintMemMgr();
 }
 async function setSkip(id,on){
+  const m=MEMMAP[id]; if(!m) return;
+  if(!confirm(m.name+(on?' 님을 출근체크에서 제외할까요?':' 님을 출근체크 대상에 다시 넣을까요?'))){ renderMemMgr(); return; }
   const {error}=await sb.from('att_members').update({att_skip:on}).eq('id',id);
   if(error){ toast('저장 오류: '+error.message); return; }
   await renderMemMgr(); toast(on?'근태 명단에서 제외했습니다':'근태 명단에 포함했습니다');
+}
+let excId=null;
+function openException(id){
+  const m=MEMMAP[id]; if(!m) return;
+  excId=id;
+  $('excTitle').textContent=m.name+' 님 예외입력';
+  const off=m.exempt_weekdays||[];
+  document.querySelectorAll('#excDays input').forEach(c=>c.checked=off.length>0 && !off.includes(+c.value));
+  $('excTime').value=m.work_start_override?hm5(m.work_start_override):'';
+  $('excBase').textContent=hm5(m.role==='manager'?(SETTINGS.manager_work_start||'09:00'):SETTINGS.work_start);
+  $('excModal').classList.remove('hide');
+}
+function closeException(){ $('excModal').classList.add('hide'); excId=null; }
+async function saveException(clear){
+  const id=excId, m=MEMMAP[id]; if(!m) return;
+  const picked=clear?[]:[...document.querySelectorAll('#excDays input:checked')].map(c=>+c.value);
+  const time=clear?'':$('excTime').value.slice(0,5);
+  if(time && (time<'06:00' || time>'12:59')){ toast('출근시간은 06:00 ~ 12:59 사이로 넣어 주세요'); return; }
+  if(clear && !confirm(m.name+' 님의 예외를 해제할까요?\n기본 요일·시간으로 돌아갑니다.')) return;
+  const off=picked.length ? [1,2,3,4,5].filter(i=>!picked.includes(i)) : [];
+  const {error}=await sb.rpc('att_set_exception',{p_id:id, p_days:off, p_start:time||null});
+  if(error){ toast(error.code==='PGRST202' ? '서버 준비(SQL 실행)가 먼저 필요합니다' : '저장 오류: '+error.message); return; }
+  closeException(); await renderMemMgr(); toast(off.length||time ? m.name+' 님 예외를 저장했습니다' : m.name+' 님은 기본 기준입니다');
 }
 let editPhoneId=null;
 function editPhone(id){
@@ -1725,6 +1856,8 @@ async function copyJoinLink(team){
   catch(e){ window.prompt('아래 주소를 길게 눌러 복사하세요', url); }
 }
 async function setMemberTeam(id,team){
+  const m=MEMMAP[id]; if(!m) return;
+  if(!confirm(m.name+' 님의 팀을 ['+(m.team||'팀 없음')+'] → ['+(team||'팀 없음')+'](으)로 바꿀까요?')){ renderMemMgr(); return; }
   const {error}=await sb.from('att_members').update({team}).eq('id',id);
   if(error){ toast('저장 오류: '+error.message); return; }
   if(openTeams) openTeams.add(team);   // 옮긴 팀을 열어 둠
@@ -1797,7 +1930,10 @@ async function addMember(){
   if(error){ toast('추가 오류: '+error.message); return; }
   toast('팀원 추가됨 (비밀번호 '+pin+')'); $('nmPhone').value=''; if(openTeams) openTeams.add(team||''); renderMemMgr(); $('nmName').value='';$('nmPin').value='';
 }
-async function toggleMember(id,active){ await sb.from('att_members').update({active}).eq('id',id); renderMemMgr(); }
+async function toggleMember(id,active){
+  const m=MEMMAP[id]; if(!m) return;
+  if(!confirm(m.name+(active?' 님을 다시 활성화할까요?':' 님을 비활성으로 바꿀까요?\n비활성 상태에서는 로그인할 수 없습니다.'))) return;
+  await sb.from('att_members').update({active}).eq('id',id); renderMemMgr(); }
 async function delMember(id,name){
   if(!confirm(name+' 님을 완전히 삭제할까요?\n\n⚠ 이 팀원의 출근기록·벌금 내역도 함께 삭제되며, 되돌릴 수 없습니다.')) return;
   const {error}=await sb.from('att_members').delete().eq('id',id);
