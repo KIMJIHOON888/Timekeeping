@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- © 2026 OWNERS LAB. All rights reserved. 무단 복제·배포·수정 금지 -->
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -115,6 +116,7 @@
              background:linear-gradient(90deg,#4f46e5,#7c3aed);-webkit-background-clip:text;background-clip:text;color:transparent}
   .sumgrid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;text-align:center}
   .sumgrid .n{font-size:21px;font-weight:800}.sumgrid .l{font-size:11px;color:var(--sub);margin-top:2px}
+  .sumgrid.money{grid-template-columns:repeat(4,auto);justify-content:space-between;gap:6px}.sumgrid.money .n,.sumgrid.money .l{white-space:nowrap}   /* v2.8 '원' 줄바꿈 방지 */
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);background:rgba(17,24,39,.95);color:#fff;
          padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;z-index:100;opacity:0;transition:.25s;
          pointer-events:none;max-width:90%;box-shadow:0 10px 30px rgba(0,0,0,.28)}
@@ -187,6 +189,7 @@
     </div>
     <button class="btn icon3d" style="margin:4px 16px 0;width:calc(100% - 32px)" onclick="installApp()">📲 홈 화면에 아이콘 만들기</button>
     <p class="muted center" style="margin:16px">위치(GPS)는 HTTPS에서만 동작합니다. GitHub Pages 주소로 열어주세요.</p>
+    <p class="muted center" style="margin:0 16px 20px;font-size:11px">© 2026 OWNERS LAB · 무단 복제·배포 금지</p>
   </section>
 
   <!-- ===== 팀원 화면 ===== -->
@@ -354,7 +357,7 @@
 
 <script>
 /* ===================== OWNERS 근태체크 v1.0 ===================== */
-const VER = 'v2.7';
+const VER = 'v2.8';
 const SUPABASE_URL = 'https://gcerzpjmpwytndnqlvdb.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdjZXJ6cGptcHd5dG5kbnFsdmRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxNTU1OTQsImV4cCI6MjA5MTczMTU5NH0.WJsdOY1CuzzYEIyKvGaejcta2bta0-nxma8a9LIeNXg';
 // v2.0 로그인하면 받는 열쇠를 요청마다 함께 보냄 → 서버가 누구인지 확인하고 권한만큼만 보여줌
@@ -1502,7 +1505,7 @@ async function adminFine(){
   (fines||[]).forEach(f=>{ const c=fineCalc(f); if(f.waived)waived+=f.base_amount; else if(f.paid)paid+=c.total; else if(!c.held)unpaid+=c.total; });
   const tyName={late:'지각',field_noreport:'직출 무보고',personal_violation:'개인일정 위반',absent:'무단결근'};
   let html=`<div class="card"><h3>월 선택</h3><input id="fYM" type="month" value="${fineYM}" onchange="fineYM=this.value;adminFine()">
-    <div class="sumgrid" style="margin-top:12px">
+    <div class="sumgrid money" id="fineSum" style="margin-top:12px">
       <div><div class="n" style="color:var(--red)">${won(unpaid)}</div><div class="l">미납</div></div>
       <div><div class="n" style="color:var(--green)">${won(paid)}</div><div class="l">완납</div></div>
       <div><div class="n" style="color:var(--sub)">${won(waived)}</div><div class="l">면제</div></div>
@@ -1525,6 +1528,15 @@ async function adminFine(){
   if(!fines||!fines.length) html+='<p class="muted">해당 월 페널티가 없습니다.</p>';
   html+='</div>';
   $('adminBody').innerHTML=html;
+  fitSum($('fineSum'));
+}
+// v2.8 금액이 길어 한 줄에 안 들어갈 때만 글자를 줄임
+function fitSum(el){
+  if(!el) return;
+  let size=21;
+  const apply=()=>el.querySelectorAll('.n').forEach(n=>n.style.fontSize=size+'px');
+  apply();
+  while(size>10 && el.scrollWidth>el.clientWidth){ size--; apply(); }
 }
 async function togglePaid(id,paid){
   await sb.from('att_fines').update({paid, paid_date: paid?todayKST():null}).eq('id',id); adminFine();
@@ -1968,7 +1980,13 @@ async function delMember(id,name){
 
 // v1.20 카카오톡 안에서 열리면 기본 브라우저(아이폰 Safari)로 넘김
 if(/KAKAOTALK/i.test(navigator.userAgent||'')){ location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href); }
-boot();
+// v2.8 주소 잠금 — 공식 배포 주소에서만 실행 (주소를 바꾸면 여기에 새 주소를 추가)
+const ALLOWED_HOSTS=['kimjihoon888.github.io'];
+function showBlockedHost(){
+  document.querySelector('.wrap').innerHTML='<div class="card center" style="margin-top:60px"><h3>🔒 이 주소에서는 사용할 수 없습니다</h3><p class="muted">팀 관리자에게 받은 <b>공식 링크</b>로 접속해 주세요.</p><p class="muted" style="font-size:11px">© 2026 OWNERS LAB · 무단 복제·배포 금지</p></div>';
+}
+if(ALLOWED_HOSTS.includes(location.hostname)) boot();
+else showBlockedHost();
 </script>
 </body>
 </html>
